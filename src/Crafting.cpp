@@ -61,7 +61,9 @@ struct Job {
     long long  stepStartRequests = -1; // netsync::sentRequests() when the last step ran
     int        stepCrafted       = 0;
     int        followUp          = 0;   // frames left to craft right after a refill
-    double     requestsPerCraft  = 3.0; // measured; a thrown craft takes ~2-3 requests
+    double     requestsPerCraft  = 3.0; // measured, for the mode of the coming step
+    double     costPerCraft[2]   = {3.0, 1.5}; // [shift-clicked, thrown]: crafts thrown are stacked on the cursor
+    bool       stepDropped       = false;
     bool       lastDropped = false;
     std::chrono::steady_clock::time_point nextRun{};
 };
@@ -750,13 +752,14 @@ int tick(Ctx& ctx, int budget) {
             long long used = netsync::sentRequests() - gJob.stepStartRequests;
             if (used > 0) {
                 double per            = static_cast<double>(used) / gJob.stepCrafted;
-                gJob.requestsPerCraft = std::max(gJob.requestsPerCraft * 0.5 + per * 0.5, per); // round up quickly, down slowly
+                double& c = gJob.costPerCraft[gJob.stepDropped ? 1 : 0];
+                c         = std::max(c * 0.5 + per * 0.5, per); // round up quickly, down slowly
             }
         }
         // Measured on 1.26.60: 97 requests in one packet pass, 167 get the player
         // disconnected; and throwing 25 crafts from one packet got disconnected
         // while 9 passed. Both limits apply whatever the setting says.
-        constexpr int kSafeRequestsPerPacket = 96;
+        constexpr int kSafeRequestsPerPacket = 100; // packets of up to 99 passed; 167 (with 67 single throws) disconnected
         int const     kMaxThrowsPerStep      = std::max(1, num(opt::massCraftThrowLimit));
         int budget  = std::clamp(num(opt::massCraftRequestBudget), 4, kSafeRequestsPerPacket);
         int throws  = 0;
@@ -764,6 +767,7 @@ int tick(Ctx& ctx, int budget) {
         // craft: as many rounds go into one packet as the budget allows.
         int const kMaxRefillsPerStep = std::max(1, budget / 12);
         int refillCost = (!gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) ? 9 : 0;
+        gJob.requestsPerCraft = gJob.costPerCraft[gJob.stepDropped ? 1 : 0]; // the mode usually stays
         int fit     = static_cast<int>((budget - refillCost) / std::max(1.0, gJob.requestsPerCraft));
         int  crafted = 0;
         int  lim     = std::clamp(fit, 1, std::max(1, num(opt::massCraftIterations)));
@@ -820,6 +824,7 @@ int tick(Ctx& ctx, int budget) {
         gJob.nextRun           = now + std::chrono::milliseconds(50 * num(opt::massCraftInterval));
         gJob.stepStartRequests = netsync::sentRequests() ; // this step's requests leave with the next tick
         gJob.stepCrafted       = crafted;
+        gJob.stepDropped       = dropped;
         if (refilled) gJob.actionAt = netsync::nowMs();
         if (crafted > 0) gJob.actionAt = netsync::nowMs();
         // log the first runs, then whenever the outcome changes (e.g. it stops crafting)

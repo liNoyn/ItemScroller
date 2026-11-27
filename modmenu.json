@@ -50,7 +50,7 @@
                 "label": "massCraftRequestBudget",
                 "description": "Bedrock port: the most inventory requests massCraft puts into one packet.\nThe server disconnects a player whose packet carries too many.\nRaise it for speed, lower it if you get disconnected.",
                 "min": 4,
-                "max": 96
+                "max": 100
               },
               {
                 "key": "/Generic/massCraftThrowLimit",
