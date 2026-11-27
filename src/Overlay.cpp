@@ -73,7 +73,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.7.2"
+#define ITEM_SCROLLER_VERSION "0.7.3"
 
 namespace item_scroller::overlay {
 
@@ -1185,7 +1185,7 @@ std::vector<Module> const& modules() {
          {craftingRenderRecipeItems, craftingRecipesSaveToFile, craftingRecipesSaveFileIsGlobal, carpetCtrlQCraftingEnabledOnServer,
           recipeView, storeRecipe, craftEverything, moveCraftResults, throwCraftResults}},
         {"大量クラフト", "キーを押している間、選んだレシピを材料が尽きるまで繰り返しクラフトします。", Craft, enableCraftingFeatures, -1,
-         {massCraftInterval, massCraftIterations, massCraftSwapsOnly, massCraft}},
+         {massCraftInterval, massCraftIterations, massCraftRequestBudget, massCraftThrowLimit, massCraftSwapsOnly, massCraft}},
         {"右クリックで1スタック分クラフト", "完成品を右クリックすると、1スタック分まとめてクラフトします。", Craft, enableRightClickCraftingOneStack, -1, {}},
         {"ホイールで1個ずつ移動", "スタックの上でホイールを回すと、アイテムを1個ずつ反対側へ移します。", Move, enableScrollingSingle, -1,
          {reverseScrollDirectionSingle, useSlotPositionAwareScrollDirection}},
@@ -1251,6 +1251,8 @@ std::string const& jpLabel(Option const& o) {
         {"massCraftInhibitMidUpdates", "大量クラフト中の更新を抑制"},
         {"massCraftInterval", "クラフトの間隔 (tick, 0 = 毎フレーム)"},
         {"massCraftIterations", "1回あたりのクラフト数"},
+        {"massCraftRequestBudget", "1パケットあたりの最大操作数"},
+        {"massCraftThrowLimit", "1パケットあたりの最大投げ捨て数"},
         {"massCraftSwapsOnly", "入れ替えだけで大量クラフト"},
         {"modMainToggle", "Mod 全体を有効化"},
         {"packetRateLimit", "パケット送信数の上限"},

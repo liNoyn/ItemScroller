@@ -46,6 +46,20 @@
                 "max": 256
               },
               {
+                "key": "/Generic/massCraftRequestBudget",
+                "label": "massCraftRequestBudget",
+                "description": "Bedrock port: the most inventory requests massCraft puts into one packet.\nThe server disconnects a player whose packet carries too many.\nRaise it for speed, lower it if you get disconnected.",
+                "min": 4,
+                "max": 96
+              },
+              {
+                "key": "/Generic/massCraftThrowLimit",
+                "label": "massCraftThrowLimit",
+                "description": "Bedrock port: the most crafts massCraft throws out per packet (inventory full).",
+                "min": 1,
+                "max": 64
+              },
+              {
                 "key": "/Generic/massCraftSwapsOnly",
                 "label": "massCraftSwapsOnly",
                 "description": "Uses a newer method of filling the crafting grid,\nusing only swap slot packets.\n\nNote: Due to only using slot swap packets,\nno partial crafts are possible! And also no\nstack splitting will happen, at all."

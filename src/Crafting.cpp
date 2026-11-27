@@ -58,6 +58,10 @@ struct Job {
     int        refills    = 0;
     long long  actionAt   = 0; // last time this job moved items (netsync)
     int        lastCrafted = -1;
+    long long  stepStartRequests = -1; // netsync::sentRequests() when the last step ran
+    int        stepCrafted       = 0;
+    int        followUp          = 0;   // frames left to craft right after a refill
+    double     requestsPerCraft  = 3.0; // measured; a thrown craft takes ~2-3 requests
     bool       lastDropped = false;
     std::chrono::steady_clock::time_point nextRun{};
 };
@@ -276,33 +280,44 @@ bool dropOutput(Ctx& ctx, bool one) {
 // ingredients), shift-clicking crafts nothing. Bedrock refuses dropping from
 // the result slot, so the result is taken onto the cursor and thrown from there
 // - what Java's massCraft does by throwing the result directly.
-bool throwViaCursor(Ctx& ctx, Recipe const& r) {
+// Several crafts are stacked on the cursor first and thrown as one stack: one
+// drop per stack instead of one per craft. Returns the crafts made.
+int throwViaCursor(Ctx& ctx, Recipe const& r, int maxCrafts) {
     auto const* out = inv::stackAt(ctx.mgr, outputSlot());
-    if (!out || !inv::cursorEmpty(ctx.mgr)) return false;
+    if (!out || !inv::cursorEmpty(ctx.mgr) || maxCrafts <= 0) return 0;
     auto players = inv::playerCollections(ctx.mgr);
-    if (inv::roomFor(ctx.mgr, players, r.result.key, out->getMaxStackSize()) >= out->mCount) return false; // room: shift-click
-    int  before = gridTotal(ctx);
-    bool took   = inv::takeOutputToCursor(ctx, outputSlot());
+    if (inv::roomFor(ctx.mgr, players, r.result.key, out->getMaxStackSize()) >= out->mCount) return 0; // room: shift-click
     Slot cursor{"cursor_items", 0};
+    int  start  = gridTotal(ctx);
+    int  crafts = 0;
+    while (crafts < maxCrafts) {
+        int before = gridTotal(ctx);
+        out        = inv::stackAt(ctx.mgr, outputSlot());
+        if (!out || !gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) break;
+        if (auto const* held = inv::stackAt(ctx.mgr, cursor); held && held->mCount + out->mCount > held->getMaxStackSize()) break;
+        inv::takeOutputToCursor(ctx, outputSlot()); // its return value is unreliable: judge by the grid
+        if (gridTotal(ctx) >= before) break;
+        ++crafts;
+    }
     bool onCursor = inv::stackAt(ctx.mgr, cursor) != nullptr;
     if (onCursor) inv::drop(ctx, cursor, false);
     bool stillHeld = inv::stackAt(ctx.mgr, cursor) != nullptr;
     if (auto const* held = inv::stackAt(ctx.mgr, cursor)) inv::dropAmount(ctx, cursor, held->mCount);
-    bool ok = gridTotal(ctx) < before && inv::cursorEmpty(ctx.mgr);
+    bool ok = crafts > 0 && inv::cursorEmpty(ctx.mgr);
     static int logs = 0;
     if (!ok || logs < 3) {
         ++logs;
         ItemScrollerMod::getInstance().getSelf().getLogger().info(
-            "massCraft: throw via cursor - took {}, on cursor {}, held after drop {}, cursor empty now {}, grid {} -> {}",
-            took,
+            "massCraft: throw via cursor - {} crafts stacked, on cursor {}, held after drop {}, cursor empty now {}, grid {} -> {}",
+            crafts,
             onCursor,
             stillHeld,
             inv::cursorEmpty(ctx.mgr),
-            before,
+            start,
             gridTotal(ctx)
         );
     }
-    return gridTotal(ctx) < before;
+    return crafts;
 }
 
 void oneSetToInventory(Ctx& ctx) {
@@ -709,22 +724,54 @@ int tick(Ctx& ctx, int budget) {
         auto const& r = gJob.recipe;
         // Wait until the server answered everything sent for the last step: acting
         // on unconfirmed predictions gets later requests refused (stuck refills).
-        if (!netsync::settled(gJob.actionAt)) return 1;
+        // Exception: right after a refill the result slot only follows the grid on
+        // a later frame; crafting then (before the requests leave with the tick)
+        // puts refill and craft into the same packet instead of a round trip apart.
+        bool followUp = gJob.followUp > 0;
+        if (followUp) --gJob.followUp;
+        if (!followUp && !netsync::settled(gJob.actionAt)) return 1;
         auto players       = inv::playerCollections(ctx.mgr);
         int  resultsBefore = inv::countMatching(ctx.mgr, players, r.result.key);
         throwCraftResults(ctx); // throwAllCraftingResultsToGround
         if (inv::countMatching(ctx.mgr, players, r.result.key) != resultsBefore) gJob.actionAt = netsync::nowMs();
         auto now = std::chrono::steady_clock::now();
-        if (now < gJob.nextRun) return used;
+        if (now < gJob.nextRun && !followUp) return used;
+        if (followUp && gridMatchesRecipe(ctx, r) && !outputMatches(ctx, r.result)) return 1; // result not there yet
 
         // One step per server round trip, made as large as possible: refill the
         // grid, craft until it is used up, refill again ... all predicted on the
         // client within this frame, so everything goes to the server in one go.
+        // Everything predicted in one frame leaves in a single ItemStackRequestPacket,
+        // and the server disconnects the player when one packet carries too many
+        // requests (seen with 25 crafts + refills of a 3x3 recipe). Keep each step
+        // small; the rest follows after the server's answer (a round trip later).
+        // How much one craft costs is measured from what the previous step sent.
+        if (gJob.stepStartRequests >= 0 && gJob.stepCrafted > 0) {
+            long long used = netsync::sentRequests() - gJob.stepStartRequests;
+            if (used > 0) {
+                double per            = static_cast<double>(used) / gJob.stepCrafted;
+                gJob.requestsPerCraft = std::max(gJob.requestsPerCraft * 0.5 + per * 0.5, per); // round up quickly, down slowly
+            }
+        }
+        // Measured on 1.26.60: 97 requests in one packet pass, 167 get the player
+        // disconnected; and throwing 25 crafts from one packet got disconnected
+        // while 9 passed. Both limits apply whatever the setting says.
+        constexpr int kSafeRequestsPerPacket = 96;
+        int const     kMaxThrowsPerStep      = std::max(1, num(opt::massCraftThrowLimit));
+        int budget  = std::clamp(num(opt::massCraftRequestBudget), 4, kSafeRequestsPerPacket);
+        int throws  = 0;
+        // A refill + craft round costs about one request per grid slot plus the
+        // craft: as many rounds go into one packet as the budget allows.
+        int const kMaxRefillsPerStep = std::max(1, budget / 12);
+        int refillCost = (!gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) ? 9 : 0;
+        int fit     = static_cast<int>((budget - refillCost) / std::max(1.0, gJob.requestsPerCraft));
         int  crafted = 0;
-        int  lim     = std::max(1, num(opt::massCraftIterations));
+        int  lim     = std::clamp(fit, 1, std::max(1, num(opt::massCraftIterations)));
+        int  refills = followUp ? kMaxRefillsPerStep : 0; // a follow-up only crafts; the next refill waits for the server
         bool dropped = false, refilled = false;
-        for (int round = 0; round < 16 && crafted < lim; ++round) {
+        for (int round = 0; round < 16 && crafted < lim && throws < kMaxThrowsPerStep; ++round) {
             if (!gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) {
+                if (refills++ >= kMaxRefillsPerStep) break;
                 bool grid = gridMatchesRecipe(ctx, r), output = outputMatches(ctx, r.result);
                 throwAllNonRecipeItems(ctx, r);
                 tryMoveItemsToGrid(ctx, r, true);
@@ -740,21 +787,27 @@ int tick(Ctx& ctx, int budget) {
                 }
                 // the result slot follows the grid on the client; if it has not yet,
                 // the next step crafts
-                if (!gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) break;
+                if (!gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) {
+                    if (gridMatchesRecipe(ctx, r)) gJob.followUp = 6;
+                    break;
+                }
             }
             int roundCrafted = 0;
-            while (crafted < lim && gridMatchesRecipe(ctx, r) && outputMatches(ctx, r.result)) {
+            while (crafted < lim && throws < kMaxThrowsPerStep && gridMatchesRecipe(ctx, r) && outputMatches(ctx, r.result)) {
                 if (!on(opt::massCraftSwapsOnly) && dropOutput(ctx, false)) { // dropStacksWhileHasItem
+                    ++throws;
                     dropped = true;
                     ++crafted;
                     ++roundCrafted;
                     continue;
                 }
                 int before = gridTotal(ctx);
-                if (!on(opt::massCraftSwapsOnly) && throwViaCursor(ctx, r)) { // no room left: throw it (Java)
-                    dropped = true;
-                    ++crafted;
-                    ++roundCrafted;
+                if (int n = on(opt::massCraftSwapsOnly) ? 0 : throwViaCursor(ctx, r, std::min(lim - crafted, kMaxThrowsPerStep - throws));
+                    n > 0) { // no room left: throw it (Java)
+                    throws       += n;
+                    dropped       = true;
+                    crafted      += n;
+                    roundCrafted += n;
                     continue;
                 }
                 inv::quickMoveOutput(ctx, outputSlot()); // shift-click: as many as the inventory takes
@@ -764,7 +817,9 @@ int tick(Ctx& ctx, int budget) {
             }
             if (roundCrafted == 0) break; // out of ingredients or of room
         }
-        gJob.nextRun = now + std::chrono::milliseconds(50 * num(opt::massCraftInterval));
+        gJob.nextRun           = now + std::chrono::milliseconds(50 * num(opt::massCraftInterval));
+        gJob.stepStartRequests = netsync::sentRequests() ; // this step's requests leave with the next tick
+        gJob.stepCrafted       = crafted;
         if (refilled) gJob.actionAt = netsync::nowMs();
         if (crafted > 0) gJob.actionAt = netsync::nowMs();
         // log the first runs, then whenever the outcome changes (e.g. it stops crafting)
@@ -772,10 +827,15 @@ int tick(Ctx& ctx, int budget) {
         if (gJob.logs < 6 || changed) {
             ++gJob.logs;
             ItemScrollerMod::getInstance().getSelf().getLogger().info(
-                "massCraft: {} crafts of {} ({}) - output {}, cursor empty {}, room for result {}",
+                "massCraft: {} crafts of {} ({}{}) - {} refills, limit {} ({:.1f} requests/craft, budget {}), output {}, cursor empty {}, room for result {}",
                 crafted,
                 r.result.key.type,
                 dropped ? "thrown" : "shift-clicked",
+                followUp ? ", same packet as refill" : "",
+                refills,
+                lim,
+                gJob.requestsPerCraft,
+                budget,
                 outputCount(ctx),
                 inv::cursorEmpty(ctx.mgr),
                 inv::roomFor(ctx.mgr, inv::playerCollections(ctx.mgr), r.result.key, 64)

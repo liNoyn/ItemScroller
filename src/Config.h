@@ -22,6 +22,8 @@ enum Id : int {
     massCraftInhibitMidUpdates,
     massCraftInterval,
     massCraftIterations,
+    massCraftRequestBudget,
+    massCraftThrowLimit,
     massCraftSwapsOnly,
     modMainToggle,
     packetRateLimit,

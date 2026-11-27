@@ -16,4 +16,8 @@ bool settled(long long actionAtMs);
 
 long long nowMs();
 
+// Inventory requests sent so far, and the most put into one packet.
+long long sentRequests();
+int       largestPacket();
+
 } // namespace item_scroller::netsync

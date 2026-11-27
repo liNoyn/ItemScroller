@@ -6,6 +6,9 @@
 #include <unordered_map>
 
 #include "ll/api/memory/Hook.h"
+#include "ll/api/mod/NativeMod.h"
+
+#include "mod/ItemScrollerMod.h"
 
 #include "mc/client/network/ClientNetworkHandler.h"
 #include "mc/network/LoopbackPacketSender.h"
@@ -26,6 +29,8 @@ namespace {
 std::mutex                          gMutex;
 std::unordered_map<int, long long>  gOutstanding; // request id -> sent at
 std::atomic<long long>              gLastSent{0};
+std::atomic<long long>              gSentRequests{0};
+std::atomic<int>                    gLargestPacket{0};
 
 constexpr long long kForgetAfterMs = 1500; // a request never answered must not block forever
 
@@ -37,6 +42,12 @@ LL_TYPE_INSTANCE_HOOK(RequestSentHook, ll::memory::HookPriority::Normal, Loopbac
             std::lock_guard lock(gMutex);
             for (auto const& entry : *req.mRequests) gOutstanding[entry.mClientRequestId->mRawId] = now;
             gLastSent = now;
+            int n = static_cast<int>(req.mRequests->size());
+            gSentRequests += n;
+            if (n > gLargestPacket.load()) {
+                gLargestPacket = n;
+                ItemScrollerMod::getInstance().getSelf().getLogger().info("netsync: {} item requests in one packet (largest so far)", n);
+            }
         }
     } catch (...) {}
     origin(packet);
@@ -57,6 +68,9 @@ bool gInstalled = false;
 long long nowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+
+long long sentRequests() { return gSentRequests.load(); }
+int       largestPacket() { return gLargestPacket.load(); }
 
 bool settled(long long actionAtMs) {
     auto now = nowMs();
