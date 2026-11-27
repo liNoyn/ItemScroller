@@ -325,3 +325,9 @@ xmake -y
 - Noto Sans JP（Google）
 - Inter（Rasmus Andersson）
 - IBM Plex Sans（IBM）
+
+---
+
+## Contributors
+
+- liNoyn — Bedrock 移植・メンテナンス
