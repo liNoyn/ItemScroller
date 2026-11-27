@@ -24,7 +24,7 @@ end
 
 target("ItemScroller")
     add_rules("@levibuildscript/linkrule")
-    add_rules("@levibuildscript/modpacker", {modVersion = "0.7.4", modPlatform = "client"})
+    add_rules("@levibuildscript/modpacker", {modVersion = "0.7.5", modPlatform = "client"})
     set_kind("shared")
     set_languages("c++20")
     set_symbols("debug")

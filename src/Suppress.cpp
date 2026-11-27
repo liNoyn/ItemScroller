@@ -187,9 +187,54 @@ void restoreCursorNow(HWND wnd) {
     }
 }
 
+// ---- safety net: a screen that wants the cursor must show it ----
+// Whatever left it hidden (a null cursor, or the display counter below zero),
+// it is put back while a non-gameplay screen is on top and undone when gameplay
+// takes the mouse again, so the game's own counter stays as it was.
+constexpr WPARAM kRepair   = 2;
+constexpr WPARAM kUnrepair = 3;
+int              gRepairCalls = 0;
+
+void repairCursorNow() {
+    CURSORINFO ci{sizeof(ci)};
+    bool       showing = GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING);
+    bool       none    = GetCursor() == nullptr;
+    if (showing && !none) return;
+    static int logs = 0;
+    if (logs < 20) {
+        ++logs;
+        ItemScrollerMod::getInstance().getSelf().getLogger().info(
+            "cursor: repaired a hidden cursor on a screen (showing {}, cursor null {}, nulled {}, hiding {}, config {}, our show calls {})",
+            showing,
+            none,
+            gNulled,
+            hiding(),
+            overlay::gConfigOpen.load(),
+            gShowCalls
+        );
+    }
+    if (!showing) {
+        int count = -1;
+        do {
+            count = ShowCursor(TRUE);
+            ++gRepairCalls;
+        } while (count < 0 && gRepairCalls < 16);
+    }
+    SetCursor(gSavedCursor ? gSavedCursor : LoadCursorW(nullptr, IDC_ARROW));
+}
+
+void unrepairCursorNow() {
+    while (gRepairCalls > 0) {
+        ShowCursor(FALSE);
+        --gRepairCalls;
+    }
+}
+
 LRESULT CALLBACK cursorProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == kConfigMessage) {
-        if (wp) releaseCursorNow();
+        if (wp == kRepair) repairCursorNow();
+        else if (wp == kUnrepair) unrepairCursorNow();
+        else if (wp) releaseCursorNow();
         else restoreCursorNow(wnd);
         return 0;
     }
@@ -217,7 +262,7 @@ LRESULT CALLBACK cursorProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
     LRESULT r = CallWindowProcW(gOldProc, wnd, msg, wp, lp);
     // The game sets its cursor only when it releases the mouse; give back the
     // one taken away while a screen was hidden when another screen shows it.
-    if (gNulled && !gGameplayTop.load() && GetCursor() == nullptr) {
+    if (!gGameplayTop.load() && GetCursor() == nullptr) {
         SetCursor(gSavedCursor ? gSavedCursor : LoadCursorW(nullptr, IDC_ARROW));
     }
     return r;
@@ -259,7 +304,34 @@ void beforeRender(ll::event::BeforeUIRenderEvent& event) {
     try {
         if (auto client = ll::service::getClientInstance()) {
             auto top = client->getTopScreenName();
-            gGameplayTop = top.starts_with("hud_screen") || top.starts_with("in_game_play_screen");
+            bool gameplay = top.starts_with("hud_screen") || top.starts_with("in_game_play_screen");
+            gGameplayTop  = gameplay;
+            // A screen on top must show the cursor. Only a cursor still hidden on the
+            // same screen at the next check is repaired: one frame after a screen
+            // opens or while it closes, the game itself has not caught up yet, and a
+            // screen opened for an automatic action (restock) is hidden a moment later.
+            static long long   lastCheck   = 0;
+            static bool        wasGameplay = true;
+            static std::string suspectTop;
+            long long          now = nowMs();
+            if (gWnd && gameplay != wasGameplay) {
+                wasGameplay = gameplay;
+                suspectTop.clear();
+                lastCheck = now;
+                if (gameplay && gRepairCalls > 0) PostMessageW(gWnd, kConfigMessage, kUnrepair, 0);
+            } else if (gWnd && now - lastCheck > 300) {
+                lastCheck = now;
+                bool hidden = false;
+                if (gameplay) {
+                    if (gRepairCalls > 0) PostMessageW(gWnd, kConfigMessage, kUnrepair, 0);
+                } else if (!hiding() && !overlay::gConfigOpen.load() && GetForegroundWindow() == gWnd) {
+                    CURSORINFO ci{sizeof(ci)};
+                    hidden = GetCursorInfo(&ci) && (!(ci.flags & CURSOR_SHOWING) || ci.hCursor == nullptr);
+                }
+                if (!hidden) suspectTop.clear();
+                else if (suspectTop != top) suspectTop = top; // seen once: wait for the next check
+                else PostMessageW(gWnd, kConfigMessage, kRepair, 0);
+            }
         }
     } catch (...) {}
     auto& view = event.screenView();
