@@ -18,6 +18,8 @@
 #include "Movement.h"
 #include "Suppress.h"
 #include "Trading.h"
+#include "ShulkerHint.h"
+#include "NameTags.h"
 #include "Tweaks.h"
 #include "Ama.h"
 #include "SilentRestock.h"
@@ -454,6 +456,7 @@ std::atomic<unsigned> gPendingToggles{0};
 constexpr std::pair<opt::Id, opt::Id> kToggles[] = {
     {opt::autoCleanContainerToggle, opt::autoCleanContainer},
     {opt::autoFillContainerToggle, opt::autoFillContainer},
+    {opt::autoPutBackExistedItemToggle, opt::autoPutBackExistedItem},
     {opt::autoVillagerTradeFavoritesToggle, opt::autoVillagerTradeFavorites},
     // AmaTweaks FeatureToggle hotkeys
     {opt::tweakAutoEatKey, opt::tweakAutoEat},
@@ -464,9 +467,11 @@ constexpr std::pair<opt::Id, opt::Id> kToggles[] = {
     {opt::tweakHoldForwardKey, opt::tweakHoldForward},
     {opt::tweakHoldLeftKey, opt::tweakHoldLeft},
     {opt::tweakHoldRightKey, opt::tweakHoldRight},
+    {opt::tweakMonoTeamColorKey, opt::tweakMonoTeamColor},
     {opt::tweakPreventBreakingAdjacentPortalKey, opt::tweakPreventBreakingAdjacentPortal},
     {opt::tweakPreventPlacementOnPortalSidesKey, opt::tweakPreventPlacementOnPortalSides},
     {opt::tweakSafeStepProtectionKey, opt::tweakSafeStepProtection},
+    {opt::tweakShowOwnNameTagKey, opt::tweakShowOwnNameTag},
 };
 
 void applyToggles() {
@@ -1025,6 +1030,8 @@ bool install() {
     if (!silent::install()) logger.warn("Some silent restock hooks failed");
     if (!netsync::install()) logger.warn("Hook failed: inventory request tracking (mass craft pacing)");
     if (!trading::installHooks()) logger.warn("Hook failed: ScreenController::handleEvent (trade row hover fallback)");
+    if (!shulker_hint::install()) logger.warn("Hook failed: InventoryItemRenderer::_render (shulker box content hint)");
+    if (!name_tags::install()) logger.warn("Hook failed: ActorRenderDispatcher::extractRenderTextObjects (name tags)");
 
     auto& bus       = ll::event::EventBus::getInstance();
     gMouseListener  = bus.emplaceListener<ll::event::MouseInputEvent>(onMouse);
@@ -1043,6 +1050,8 @@ bool install() {
     return ok;
 }
 
+ContainerScreenController* activeScreen() { return gActive; }
+
 void uninstall() {
     auto& bus = ll::event::EventBus::getInstance();
     for (auto* l : {&gMouseListener, &gKeyListener, &gRenderListener, &gJoinListener, &gExitListener}) {
@@ -1055,6 +1064,8 @@ void uninstall() {
     ama::uninstall();
     silent::uninstall();
     netsync::uninstall();
+    shulker_hint::uninstall();
+    name_tags::uninstall();
     movement::uninstall();
     for (auto it = gHooks.rbegin(); it != gHooks.rend(); ++it) {
         if (it->installed && it->unhook(true)) it->installed = false;

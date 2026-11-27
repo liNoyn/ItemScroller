@@ -189,10 +189,23 @@ mods/
 | **自動取引**（`autoVillagerTradeFavorites`） | 村人を開くと、お気に入りの取引をできるだけ行って、すぐ閉じます。取引画面は表示されません。 |
 | **コンテナ自動整理**（`autoCleanContainer`） | チェストなどを開くと、中身をすべて捨てて閉じます。 |
 | **コンテナ自動補充**（`autoFillContainer`） | チェストなどを開くと、インベントリで一番多くのスロットを占めるアイテムを詰めて閉じます。 |
+| **コンテナに同じアイテムを戻す**（`autoPutBackExistedItem`） | チェストなどを開くと、中にすでにある種類のアイテムを手持ちからすべて戻して閉じます。戻せたスロット数がアクションバーに出ます。 |
 
 - エンダーチェストを対象外にする設定（`…IgnoreEnderChest`）があります。
 - それぞれに ON / OFF の切り替えキーを割り当てられます（切り替えるとアクションバーに表示されます）。
 - 処理中の画面は表示されず、一瞬で終わります。
+- 複数オンにしたときは、自動整理 → 自動補充 → 同じアイテムを戻す の順に試し、最初に動いたものだけが実行されます（Java 版と同じ）。
+
+### 表示の機能（TweakerMore）
+
+| 機能 | 動き |
+|---|---|
+| **取引の使用回数を表示**（`villagerOfferUsesDisplay`） | 交易の一覧で、各取引の矢印の下に「使った回数/上限」を常に表示します（上限に達した取引は赤）。Java 版はカーソルを合わせたときだけですが、こちらは常に表示します。 |
+| **シュルカーボックスの中身ヒント**（`shulkerBoxItemContentHint`） | シュルカーボックスのアイコンの左下に中身のアイテムを小さく表示します。中身が 1 種類で NBT だけ違うときは「*」、何種類も入っているときは「...」になります。右端には埋まり具合のバー（赤 → 緑）を出します。 |
+
+- 中身ヒントの大きさは `shulkerBoxItemContentHintScale`（%、初期値 50）で変えられます。
+- 何種類も入った箱にもバーを出すには `shulkerBoxItemContentHintShowBarOnMixed` をオンにします。
+- `shulkerBoxItemContentHintCustomNamesOverrideItem` をオンにすると、金床で箱の名前をアイテム ID（例: `redstone_block`）にしたとき、そのアイテムをヒントに表示します。
 
 ---
 
@@ -211,6 +224,15 @@ mods/
 - **Alt を押しながら右クリック**すると、補充せずに普通に開きます。
 - 「シュルカーボックスのときだけ補充」をオンにすると、チェストや樽では補充しません。
 - サーバーでも動きます。
+
+### 名前タグ
+
+| 機能 | 動き |
+|---|---|
+| **チームの色をなくす**（`tweakMonoTeamColor`） | プレイヤーの名前タグから色コードを外し、白一色で表示します。統合版にはチームの色がないため、サーバーが名前に付けた色を外します。 |
+| **自分の名前タグを表示**（`tweakShowOwnNameTag`、統合版独自） | 三人称視点のとき、自分の頭の上にも名前タグを表示します。 |
+
+- 自分の名前タグは、ゲームが名前タグを付ける相手を選ぶときの「自分なら飛ばす」判定を、三人称視点の間だけ無効にして表示しています。一人称に戻すかオフにすると元に戻ります。
 
 ### その他の機能
 
@@ -321,14 +343,15 @@ xmake -y
 | Mod | 作者 | 移植した内容 |
 |---|---|---|
 | [Item Scroller](https://github.com/maruohon/itemscroller) | masa | アイテム移動・クラフト・村人取引・設定項目 |
-| [TweakerMore](https://github.com/Fallen-Breath/tweakermore) | Fallen-Breath | 自動取引・コンテナ自動整理・自動補充 |
-| [AmaTweaks](https://github.com/pugur523/ama-tweaks) | pugur523（MIT License） | 自動補充・自動で食べる・自動滑空 ほか |
+| [TweakerMore](https://github.com/Fallen-Breath/tweakermore) | Fallen-Breath | 自動取引・コンテナ自動整理・自動補充・同じアイテムを戻す・取引の使用回数・シュルカーボックスの中身ヒント |
+| [AmaTweaks](https://github.com/pugur523/ama-tweaks) | pugur523（MIT License） | 自動補充・自動で食べる・自動滑空・チームの色をなくす ほか |
 
 ### 参考にしたもの
 
 - [Praxis](https://github.com/rometet/praxis)：設定画面のデザインとマウスカーソルの扱い
 - [LHolo](https://github.com/rometet/LHolo)：画面を開かずにコンテナからアイテムを取る仕組み（コードは使わず、仕組みを参考に独自に実装）
 - [Lamium](https://github.com/amatouhake/lamium)：「使う」ボタンの入力を再現する方法、実行時テクスチャの読み込み
+- [TsukuyomiClient](https://github.com/koumei0722/TsukuyomiClient)：自分の名前タグを出すために無効にする判定の場所（コードは使わず、場所の目印のみ参考に独自に実装）
 
 ### 同梱フォント
 

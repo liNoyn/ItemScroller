@@ -2,7 +2,13 @@
 
 #include <atomic>
 
+#include <tuple>
+#include <vector>
+
 class ContainerScreenController;
+class MinecraftUIRenderContext;
+class Font;
+class ItemStack;
 
 #include "ll/api/event/render/UIRenderEvent.h"
 
@@ -23,6 +29,9 @@ void configWheel(int dir, int x, int y);
 void configMove(int x, int y);
 void configKey(int vk, bool down);
 void closeConfig();
+
+// Item icons drawn the way the recipe view draws them: (stack, x, y, scale), 16 px at scale 1.
+void drawItemIcons(MinecraftUIRenderContext& ui, Font& font, std::vector<std::tuple<ItemStack const*, float, float, float>> const& items);
 
 // Called for every UI render.
 void render(ll::event::AfterUIRenderEvent& event, ContainerScreenController* active, int queuedClicks);

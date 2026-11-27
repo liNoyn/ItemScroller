@@ -106,7 +106,7 @@ bool willProcess(ContainerScreenController& screen) {
     // that opens is one the player gets to use, so restocking never hides it.
     bool restock = false;
     (void)restockNeeded;
-    if (!on(opt::autoCleanContainer) && !on(opt::autoFillContainer) && !restock) return false;
+    if (!on(opt::autoCleanContainer) && !on(opt::autoFillContainer) && !on(opt::autoPutBackExistedItem) && !restock) return false;
     if (crafting::isCraftingScreen(*mgr)) return false;
     for (auto const& c : inv::outsideGroup(*mgr, "player")) {
         if (isStorage(c)) return true;
@@ -426,7 +426,8 @@ LL_TYPE_INSTANCE_HOOK(HideRenderHook, ll::memory::HookPriority::Low, ScreenView,
                 }
             } else {
                 // container data not there yet: hide this frame anyway if any auto feature is on
-                if (on(opt::modMainToggle) && (on(opt::autoVillagerTradeFavorites) || on(opt::autoCleanContainer) || on(opt::autoFillContainer))) {
+                if (on(opt::modMainToggle) && (on(opt::autoVillagerTradeFavorites) || on(opt::autoCleanContainer) || on(opt::autoFillContainer)
+                                               || on(opt::autoPutBackExistedItem))) {
                     NullRenderContext sink(context);
                     origin(sink);
                     return;

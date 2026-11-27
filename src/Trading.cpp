@@ -793,6 +793,18 @@ int favoriteMark(Ctx& ctx, int tier, int row) {
     return favs.global ? 2 : 1;
 }
 
+bool offerUses(Ctx& ctx, int tier, int row, int& uses, int& maxUses) {
+    auto  model  = modelOf(ctx.mgr);
+    auto* offers = offersOf(ctx.screen);
+    if (!model || !offers) return false;
+    int index = model->getTradeIndex(tier, row);
+    if (index < 0 || index >= static_cast<int>(offers->size())) return false;
+    auto const& r = (*offers)[static_cast<size_t>(index)];
+    uses          = r.mUses;
+    maxUses       = r.mMaxUses;
+    return true;
+}
+
 bool installHooks() {
     if (!gOffersInstalled) gOffersInstalled = TradeOffersHook::hook(true) == 0;
     if (!gHookInstalled) gHookInstalled = TradeHoverHook::hook(true) == 0;

@@ -364,9 +364,41 @@
                 "max": 36
               },
               {
+                "key": "/TweakerMore/autoPutBackExistedItem",
+                "label": "autoPutBackExistedItem",
+                "description": "Automatically put back all items which also exist in the container from your inventory into the container\nand then close the container"
+              },
+              {
                 "key": "/TweakerMore/autoVillagerTradeFavorites",
                 "label": "autoVillagerTradeFavorites",
                 "description": "Automatically trigger the villagerTradeFavorites feature when a merchant screen is opened\nand then close the merchant screen"
+              },
+              {
+                "key": "/TweakerMore/villagerOfferUsesDisplay",
+                "label": "villagerOfferUsesDisplay",
+                "description": "Display villager offer use and limit amount on villager offer list\nHover on the arrow of the offer to see it"
+              },
+              {
+                "key": "/TweakerMore/shulkerBoxItemContentHint",
+                "label": "shulkerBoxItemContentHint",
+                "description": "Show a hint of content of shulker box item at the lower-left corner of the shulker box\nIf the shulker box contains only 1 item type, then that item in the box will be shown\nIf the shulker box contains only 1 item type with different nbt, then \"*\" will be appended\nIf the shulker box contains multiple types of item, then \"...\" will be shown\nIf the shulker box is empty, no hint will be shown"
+              },
+              {
+                "key": "/TweakerMore/shulkerBoxItemContentHintCustomNamesOverrideItem",
+                "label": "shulkerBoxItemContentHintCustomNamesOverrideItem",
+                "description": "Renaming a box with the ID of an item (e.g. \"redstone_block\") shows that item in the hint"
+              },
+              {
+                "key": "/TweakerMore/shulkerBoxItemContentHintScale",
+                "label": "shulkerBoxItemContentHintScale",
+                "description": "The scale of the hint stuffs in option shulkerBoxItemContentHint, in percent",
+                "min": 1,
+                "max": 75
+              },
+              {
+                "key": "/TweakerMore/shulkerBoxItemContentHintShowBarOnMixed",
+                "label": "shulkerBoxItemContentHintShowBarOnMixed",
+                "description": "Show the fill-level bar on mixed box as well, for shulkerBoxItemContentHint\nBy default, the fill-level bar will only show up for non-mixed boxes"
               },
               {
                 "key": "/TweakerMore/autoCleanContainerToggle/keys",
@@ -377,6 +409,11 @@
                 "key": "/TweakerMore/autoFillContainerToggle/keys",
                 "label": "autoFillContainerToggle",
                 "description": "Toggle autoFillContainer ON/OFF"
+              },
+              {
+                "key": "/TweakerMore/autoPutBackExistedItemToggle/keys",
+                "label": "autoPutBackExistedItemToggle",
+                "description": "Toggle autoPutBackExistedItem ON/OFF"
               },
               {
                 "key": "/TweakerMore/autoVillagerTradeFavoritesToggle/keys",

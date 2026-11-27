@@ -41,6 +41,8 @@ void setRowLayout(std::vector<int> rowsPerTier);
 
 // For drawing the favorite stars: (tier,row) -> 0 none, 1 local (yellow), 2 global (purple)
 int favoriteMark(Ctx& ctx, int tier, int row);
+// villagerOfferUsesDisplay: uses and max uses of the offer in that row
+bool offerUses(Ctx& ctx, int tier, int row, int& uses, int& maxUses);
 
 bool installHooks();
 void uninstallHooks();

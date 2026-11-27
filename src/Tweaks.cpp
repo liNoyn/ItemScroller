@@ -343,6 +343,39 @@ bool fill(Ctx& ctx, std::vector<std::string> const& storage) {
     return true;
 }
 
+// ContainerItemPutBackProcessor.process: shift-click every inventory stack whose
+// item also exists in the container.
+bool putBack(Ctx& ctx, std::vector<std::string> const& storage) {
+    std::vector<ItemKey> inside;
+    for (auto const& c : storage) {
+        int size = ctx.mgr.getContainerSize(c);
+        for (int i = 0; i < size; ++i) {
+            if (auto const* s = inv::stackAt(ctx.mgr, {c, i})) {
+                auto key = inv::keyOf(*s);
+                if (std::find(inside.begin(), inside.end(), key) == inside.end()) inside.push_back(key);
+            }
+        }
+    }
+    int matched = 0, moved = 0;
+    for (auto const& c : inv::playerCollections(ctx.mgr)) {
+        int size = ctx.mgr.getContainerSize(c);
+        for (int i = 0; i < size; ++i) {
+            auto const* s = inv::stackAt(ctx.mgr, {c, i});
+            if (!s) continue;
+            auto key = inv::keyOf(*s);
+            if (std::find(inside.begin(), inside.end(), key) == inside.end()) continue;
+            ++matched;
+            inv::autoPlace(ctx, {c, i}, s->mCount);
+            if (!inv::stackAt(ctx.mgr, {c, i})) ++moved;
+        }
+    }
+    // tweakermore.impl.autoPutBackExistedItem.result, green / gold / red as in Java
+    char const* color = matched > 0 ? (moved == matched ? "\xC2\xA7" "a" : "\xC2\xA7" "6") : "\xC2\xA7" "c";
+    actionbar("Put back " + std::string(color) + std::to_string(moved) + "/" + std::to_string(matched) + "\xC2\xA7" "r slot items into " + containerTitle(ctx));
+    ItemScrollerMod::getInstance().getSelf().getLogger().info("autoPutBackExistedItem: {}/{} slots, {} kinds inside", moved, matched, inside.size());
+    return true;
+}
+
 } // namespace
 
 void message(std::string const& text) {
@@ -366,6 +399,8 @@ std::string prettyName(opt::Id id) {
         return "Auto Clean Container";
     case opt::autoFillContainer:
         return "Auto Fill Container";
+    case opt::autoPutBackExistedItem:
+        return "Auto Put Back Existed Item";
     case opt::autoVillagerTradeFavorites:
         return "Auto Villager Trade Favorites";
     default:
@@ -517,7 +552,8 @@ void tick(Ctx& ctx) {
     // with onAutoRestockCloseGui on, restocking happens without a screen (SilentRestock.cpp);
     // off, the opened screen is restocked and stays open, as in AmaTweaks
     bool restockOn = on(opt::tweakAutoRestockInventory) && !on(opt::onAutoRestockCloseGui);
-    if (!on(opt::autoCleanContainer) && !on(opt::autoFillContainer) && !restockOn) return reveal();
+    bool processors = on(opt::autoCleanContainer) || on(opt::autoFillContainer) || on(opt::autoPutBackExistedItem);
+    if (!processors && !restockOn) return reveal();
     // not the inventory, crafting table or villager screens (ContainerProcessorManager.isInBlackList)
     if (crafting::isCraftingScreen(ctx.mgr) || trading::isTradeScreen(ctx.mgr)) {
         ItemScrollerMod::getInstance().getSelf().getLogger().info("autoContainer: crafting / trade screen, skipped");
@@ -539,12 +575,13 @@ void tick(Ctx& ctx) {
         gDone               = false;           // processing continues in the session
         return;
     }
-    if (!on(opt::autoCleanContainer) && !on(opt::autoFillContainer)) return reveal();
+    if (!processors) return reveal();
 
     // a processor that ran ends the processing (ProcessResult.terminated)
     bool close = false;
     if (on(opt::autoCleanContainer)) close = clean(ctx, storage);
     if (!close && on(opt::autoFillContainer)) close = fill(ctx, storage);
+    if (!close && on(opt::autoPutBackExistedItem)) close = putBack(ctx, storage);
     ItemScrollerMod::getInstance().getSelf().getLogger().info("autoContainer: processed {} ms after open", nowMs() - gOpenedAt);
     if (close) gCloseAt = std::max(nowMs() + kSettleMs, gOpenedAt + kCloseAfterMs); // let the requests go out first
     else reveal();

@@ -73,7 +73,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.7.5"
+#define ITEM_SCROLLER_VERSION "0.8.0"
 
 namespace item_scroller::overlay {
 
@@ -379,6 +379,35 @@ void star(Painter& p, float x, float y, float s, unsigned c) {
     }
 }
 
+// The arrow between the costs and the result in a trade row (Java: x + 50 .. x + 65
+// of the offer button); found by name, else the middle of the row.
+Rect tradeArrowRect(UIControl& holder, Rect const& row) {
+    std::vector<UIControl*> stack{&holder};
+    while (!stack.empty()) {
+        auto* c = stack.back();
+        stack.pop_back();
+        std::string name = c->mName.get();
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+        if (c != &holder && name.find("arrow") != std::string::npos && shown(*c)) {
+            auto r = controlRect(*c);
+            if (!r.empty()) return r;
+        }
+        for (auto const& child : c->mChildren.get()) {
+            if (child) stack.push_back(child.get());
+        }
+    }
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        std::string names;
+        for (auto const& child : holder.mChildren.get()) {
+            if (child) names += child->mName.get() + " ";
+        }
+        ItemScrollerMod::getInstance().getSelf().getLogger().info("villagerOfferUsesDisplay: no arrow control in the trade row ({})", names);
+    }
+    return Rect{row.x + row.w * 0.35f, row.y, row.w * 0.3f, row.h};
+}
+
 void drawTradeMarks(Painter& p, Ctx& ctx, ScreenView& view, float px, float py, bool draw) {
     auto* tree = view.mVisualTree.get();
     if (!tree) return;
@@ -417,6 +446,33 @@ void drawTradeMarks(Painter& p, Ctx& ctx, ScreenView& view, float px, float py, 
             if (r.contains(px, py) && clip.contains(px, py)) {
                 hoverTier = tier;
                 hoverRow  = row;
+            }
+            // villagerOfferUsesDisplay: Java shows "uses / max uses" while on the arrow;
+            // here it is written under the arrow of every row
+            if (draw && on(opt::villagerOfferUsesDisplay)) {
+                int uses = 0, maxUses = 0;
+                if (trading::offerUses(ctx, tier, row, uses, maxUses)) {
+                    Rect        a     = tradeArrowRect(*holder, r);
+                    float       scale = 0.5f * std::max(1.0f, r.h / 20.0f);
+                    std::string s     = std::to_string(uses) + "/" + std::to_string(maxUses);
+                    // measured at scale 1: the scaled width is not reliable from getLineLength
+                    float tw = p.width(s, 1.0f) * scale;
+                    float th = 10.0f * scale;
+                    // under the arrow, but always inside the row
+                    float tx = a.x + (a.w - tw) * 0.5f;
+                    float ty = a.y + a.h;
+                    tx       = std::clamp(tx, r.x + 2, std::max(r.x + 2, r.x + r.w - tw - 3));
+                    ty       = std::clamp(ty, r.y + 1, std::max(r.y + 1, r.y + r.h - th - 2));
+                    static int logged = 0;
+                    if (logged < 2) {
+                        ++logged;
+                        ItemScrollerMod::getInstance().getSelf().getLogger().info(
+                            "villagerOfferUsesDisplay: row {:.0f},{:.0f} {:.0f}x{:.0f}, arrow {:.0f},{:.0f} {:.0f}x{:.0f}, text {:.0f}x{:.0f} at {:.0f},{:.0f}",
+                            r.x, r.y, r.w, r.h, a.x, a.y, a.w, a.h, tw, th, tx, ty
+                        );
+                    }
+                    p.text(tx, ty, s, uses >= maxUses ? 0xFFFF5555 : 0xFFFFFFFF, true, scale);
+                }
             }
             if (!features || !draw) continue;
             if (int mark = trading::favoriteMark(ctx, tier, row)) {
@@ -1207,12 +1263,19 @@ std::vector<Module> const& modules() {
          {villagerTradeUseGlobalFavorites, villagerTradeListRememberScrollPosition, villagerTradeFavorites,
           modifierToggleVillagerGlobalFavorite}},
         {"交易画面のホイール", "交易画面の完成品の上でホイールを回すと、取引や材料の出し入れをします。", Trade, enableScrollingVillager, -1, {}},
+        {"取引の使用回数を表示", "交易の一覧で、各取引の矢印の下に「使った回数/上限」を表示します (上限に達すると赤)。", Trade,
+         villagerOfferUsesDisplay, -1, {}},
+        {"シュルカーボックスの中身ヒント", "シュルカーボックスのアイコンの左下に中身を小さく表示し、右端に埋まり具合のバーを出します。", Misc,
+         shulkerBoxItemContentHint, -1,
+         {shulkerBoxItemContentHintScale, shulkerBoxItemContentHintShowBarOnMixed, shulkerBoxItemContentHintCustomNamesOverrideItem}},
         {"自動取引", "村人を開くと、お気に入りの取引をできるだけ行って、すぐに閉じます。", Auto, autoVillagerTradeFavorites,
          autoVillagerTradeFavoritesToggle, {autoVillagerTradeFavoritesToggle}},
         {"コンテナ自動整理", "チェストなどを開くと、中身をすべて捨てて閉じます。", Auto, autoCleanContainer, autoCleanContainerToggle,
          {autoCleanContainerIgnoreEnderChest, autoCleanContainerToggle}},
         {"コンテナ自動補充", "チェストなどを開くと、インベントリで一番多いアイテムを詰めて閉じます。", Auto, autoFillContainer,
          autoFillContainerToggle, {autoFillContainerIgnoreEnderChest, autoFillContainerThreshold, autoFillContainerToggle}},
+        {"コンテナに同じアイテムを戻す", "チェストなどを開くと、中にすでにある種類のアイテムを手持ちから戻して閉じます。", Auto,
+         autoPutBackExistedItem, autoPutBackExistedItemToggle, {autoPutBackExistedItemToggle}},
         {"Item Scroller 全体", "この Mod のすべての機能をまとめてオン・オフします。", Misc, modMainToggle, toggleModOnOff,
          {toggleModOnOff, openConfigGui, rateLimitClickPackets, packetRateLimit, slotDebug, useRecipeCaching, clientCraftingFixOn1_12,
           massCraftInhibitMidUpdates, enableScrollingStacksFallback}},
@@ -1232,6 +1295,10 @@ std::vector<Module> const& modules() {
         {"右に進み続ける", "右に進むキーを押し続けます。", Ama, tweakHoldRight, tweakHoldRightKey, {tweakHoldRightKey}},
         {"足元のブロックを守る", "前や横に歩いている間、足元より下のブロックを壊せなくします (露天掘り向け)。", Ama, tweakSafeStepProtection,
          tweakSafeStepProtectionKey, {tweakSafeStepProtectionKey}},
+        {"チームの色をなくす", "プレイヤーの名前タグから色を消して、白一色で表示します。", Ama, tweakMonoTeamColor,
+         tweakMonoTeamColorKey, {tweakMonoTeamColorKey}},
+        {"自分の名前タグを表示", "三人称視点のとき、自分の頭の上にも名前タグを表示します (統合版独自)。", Ama, tweakShowOwnNameTag,
+         tweakShowOwnNameTagKey, {tweakShowOwnNameTagKey}},
         {"ポータルの枠を壊さない", "ネザーポータルに隣接するブロックを壊せなくします (初期設定では黒曜石は壊せます)。", Ama, tweakPreventBreakingAdjacentPortal,
          tweakPreventBreakingAdjacentPortalKey,
          {portalBreakingRestrictionListType, portalBreakingRestrictionWhiteList, portalBreakingRestrictionBlackList,
@@ -1313,9 +1380,16 @@ std::string const& jpLabel(Option const& o) {
         {"autoFillContainer", "開いたコンテナに自動で詰める"},
         {"autoFillContainerIgnoreEnderChest", "エンダーチェストを除外"},
         {"autoFillContainerThreshold", "使うアイテムの最小スロット数"},
+        {"autoPutBackExistedItem", "同じアイテムをコンテナに戻す"},
         {"autoVillagerTradeFavorites", "村人を開いたらお気に入りを自動取引"},
+        {"villagerOfferUsesDisplay", "取引の使用回数 / 上限を表示"},
+        {"shulkerBoxItemContentHint", "シュルカーボックスの中身ヒント"},
+        {"shulkerBoxItemContentHintCustomNamesOverrideItem", "名前に書いたアイテムをヒントにする"},
+        {"shulkerBoxItemContentHintScale", "ヒントの大きさ (%)"},
+        {"shulkerBoxItemContentHintShowBarOnMixed", "混ざった箱にもバーを表示"},
         {"autoCleanContainerToggle", "自動整理のオン / オフ"},
         {"autoFillContainerToggle", "自動補充のオン / オフ"},
+        {"autoPutBackExistedItemToggle", "同じアイテムを戻すのオン / オフ"},
         {"autoVillagerTradeFavoritesToggle", "自動取引のオン / オフ"},
         {"tweakAutoEat", "自動で食べる"},
         {"tweakAutoFireworkGlide", "ロケット花火で自動滑空"},
@@ -1325,9 +1399,11 @@ std::string const& jpLabel(Option const& o) {
         {"tweakHoldForward", "前進し続ける"},
         {"tweakHoldLeft", "左に進み続ける"},
         {"tweakHoldRight", "右に進み続ける"},
+        {"tweakMonoTeamColor", "チームの色をなくす"},
         {"tweakPreventBreakingAdjacentPortal", "ポータルの枠を壊さない"},
         {"tweakPreventPlacementOnPortalSides", "ポータルの側面に置かない"},
         {"tweakSafeStepProtection", "足元のブロックを守る"},
+        {"tweakShowOwnNameTag", "自分の名前タグを表示"},
         {"autoEatPutBackFood", "食べ物を元のスロットに戻す"},
         {"autoEatThreshold", "食べ始める満腹度 (20 = 満腹でなければ)"},
         {"autoFireworkUseInterval", "ロケット花火を試す間隔 (tick)"},
@@ -1959,6 +2035,7 @@ int hotkeySection(int id) {
     case toggleModOnOff:
     case autoCleanContainerToggle:
     case autoFillContainerToggle:
+    case autoPutBackExistedItemToggle:
     case autoVillagerTradeFavoritesToggle:
         return 0;
     case recipeView:
@@ -2536,6 +2613,11 @@ std::optional<std::pair<float, float>> cursorInView(ScreenView& view) {
 }
 
 } // namespace
+
+void drawItemIcons(MinecraftUIRenderContext& ui, Font& font, std::vector<std::tuple<ItemStack const*, float, float, float>> const& items) {
+    Painter p{ui, font};
+    p.items(items);
+}
 
 void requestOpenConfig() { gPendingOpen = true; }
 
