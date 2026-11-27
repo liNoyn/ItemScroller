@@ -669,6 +669,13 @@ bool init() {
 
 void setMode(int mode) {
     gFontMode = mode;
+    if (!gOk && gDc) { // switched off earlier: try again with the chosen font
+        gOk       = selectFonts(mode);
+        gAnyDrawn = false;
+        gUploads  = 0;
+        gMisses   = 0;
+        return;
+    }
     if (gOk) selectFonts(mode);
 }
 
@@ -759,7 +766,7 @@ void upload(MinecraftUIRenderContext& ui) {
     if (!gDirty && gLoc) return;
     auto group = ui.mClient.getTextureGroup();
     if (!group) return;
-    if (gUploads > 64 && !gAnyDrawn) {
+    if (gUploads > 64 && !gAnyDrawn) { // never once drawable: give up on the font
         disable("the glyph atlas never became drawable");
         return;
     }
@@ -808,7 +815,17 @@ struct G {
                 data                                                 = ref;
                 if (!data || data->mIsMissingTexture == IsMissingTexture::Yes) {
                     data.reset();
-                    if (++ttf::gMisses > 120) ttf::disable("the glyph atlas is missing");
+                    // The game drops runtime textures when it leaves a world or reloads
+                    // resources: upload the atlas again (it was drawable before).
+                    if (++ttf::gMisses > 30) {
+                        if (ttf::gAnyDrawn) {
+                            ttf::gDirty   = true;
+                            ttf::gMisses  = 0;
+                            ttf::gUploads = 0;
+                        } else if (ttf::gMisses > 120) {
+                            ttf::disable("the glyph atlas is missing");
+                        }
+                    }
                 } else if (!ttf::gAnyDrawn) {
                     ttf::gAnyDrawn = true;
                     ItemScrollerMod::getInstance().getSelf().getLogger().info("font: glyph atlas drawn");

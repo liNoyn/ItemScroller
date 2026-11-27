@@ -162,8 +162,11 @@ void rejected(char const* why, std::string const& block) {
     logger().info("tweakAutoRestockInventory: not armed ({}, {})", why, block);
 }
 
+long long gBypassUntil = 0; // the container is being opened normally: do not arm again
+
 void arm(Player& who, Block const* target, BlockPos const& pos) {
     try {
+        if (nowMs() < gBypassUntil) return;
         if (!on(opt::modMainToggle) || !on(opt::tweakAutoRestockInventory) || !target) return;
         // onAutoRestockCloseGui off: the screen stays open, so restocking happens in it (Tweaks.cpp)
         if (!on(opt::onAutoRestockCloseGui)) return;
@@ -435,8 +438,9 @@ LL_TYPE_INSTANCE_HOOK(SilentContentHook, ll::memory::HookPriority::Normal, Legac
                 // nothing to restock: open the container normally after all
                 logger().info("tweakAutoRestockInventory: nothing to restock, opening the container");
                 auto open  = MinecraftPackets::createPacket(MinecraftPacketIds::ContainerOpen);
-                auto saved = gS;
-                gS         = Session{};
+                auto saved    = gS;
+                gS            = Session{};
+                gBypassUntil  = nowMs() + 1500; // the replayed open must not be taken again
                 if (open) {
                     auto& o           = static_cast<ContainerOpenPacket&>(*open);
                     o.mContainerId    = saved.containerId;

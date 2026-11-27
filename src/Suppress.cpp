@@ -182,6 +182,7 @@ void restoreCursorNow(HWND wnd) {
             if (ClientToScreen(wnd, &c)) SetCursorPos(c.x, c.y);
         }
         SetCursor(nullptr);
+        gNulled = true; // the next screen that shows the cursor gets the arrow back
         client->grabMouse();
     }
 }
