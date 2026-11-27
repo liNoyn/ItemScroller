@@ -1,4 +1,8 @@
+<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for Bedrock"></p>
+
 # Item Scroller for Bedrock
+
+作者: **Noyn**
 
 Minecraft **Bedrock Edition** 向けの LeviLamina クライアント Mod です。
 Java 版の便利 Mod **Item Scroller**（masa 氏）を移植し、**TweakerMore**（Fallen-Breath 氏）と **AmaTweaks**（pugur523 氏）の一部の機能も加えています。

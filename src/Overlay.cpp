@@ -73,7 +73,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.7.1"
+#define ITEM_SCROLLER_VERSION "0.7.2"
 
 namespace item_scroller::overlay {
 
@@ -2170,6 +2170,8 @@ void drawInfo(G& g, Rect c) {
     g.text(c.x, y, "Item Scroller", col::text);
     y += m::font + m::spY;
     g.text(c.x, y, "Minecraft Bedrock 1.26.60 / LeviLamina 26.60 / v" ITEM_SCROLLER_VERSION, col::disabled);
+    y += m::font + m::spY;
+    g.text(c.x, y, "by Noyn", col::disabled);
     y += m::font + m::spY;
     g.fill({c.x, y, c.w, 1}, col::separator);
     y += 1 + m::spY;

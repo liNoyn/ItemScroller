@@ -24,7 +24,7 @@ end
 
 target("ItemScroller")
     add_rules("@levibuildscript/linkrule")
-    add_rules("@levibuildscript/modpacker", {modVersion = "0.7.1", modPlatform = "client"})
+    add_rules("@levibuildscript/modpacker", {modVersion = "0.7.2", modPlatform = "client"})
     set_kind("shared")
     set_languages("c++20")
     set_symbols("debug")
@@ -55,6 +55,7 @@ target("ItemScroller")
         local outdir = path.join(os.projectdir(), "bin", target:name())
         os.mkdir(outdir)
         os.cp(path.join(os.projectdir(), "modmenu.json"), outdir)
+        os.cp(path.join(os.projectdir(), "assets", "icon.png"), outdir)
         -- Praxis's UI font (Corporate Logo ver3 Bold, SIL OFL 1.1) with its license
         os.mkdir(path.join(outdir, "fonts"))
         os.cp(path.join(os.projectdir(), "assets", "fonts", "*"), path.join(outdir, "fonts"))
