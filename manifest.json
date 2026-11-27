@@ -1,0 +1,9 @@
+{
+    "name": "${modName}",
+    "entry": "${modFile}",
+    "version": "${modVersion}",
+    "type": "native",
+    "platform": "${modPlatform}",
+    "description": "Item Scroller for Bedrock: move items with the mouse wheel and modifier drags",
+    "author": "ItemScroller-LL"
+}

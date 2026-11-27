@@ -1,0 +1,378 @@
+{
+  "displayName": "Item Scroller",
+  "description": {
+    "ja_JP": "Java 版 Item Scroller の Bedrock 移植",
+    "en_US": "Bedrock port of masa's Item Scroller"
+  },
+  "config": {
+    "files": [
+      {
+        "path": "config/itemscroller.json",
+        "sections": [
+          {
+            "options": [
+              {
+                "key": "/Generic/carpetCtrlQCraftingEnabledOnServer",
+                "label": "carpetCtrlQCraftingEnabledOnServer",
+                "description": "Set to true if the server is running the Carpet mod,\nand has the ctrlQCrafting option enabled.\nThis just changes which method Item Scroller uses\nfor the Drop key + Shift + Right click crafting."
+              },
+              {
+                "key": "/Generic/clientCraftingFixOn1.12",
+                "label": "clientCraftingFixOn1.12",
+                "description": "Enable updating the crafting recipe output directly on the client side.\nThis fixes the quick/mass crafting and right-click-to-craft-a-stack\nfeatures othrwise being broken in 1.12."
+              },
+              {
+                "key": "/Generic/craftingRenderRecipeItems",
+                "label": "craftingRenderRecipeItems",
+                "description": "If enabled, then the recipe items are also rendered\nin the crafting recipe view."
+              },
+              {
+                "key": "/Generic/massCraftInhibitMidUpdates",
+                "label": "massCraftInhibitMidUpdates",
+                "description": "Prevent recipe output slot updates in the middle of moving items\nto the crafting grid. This should reduce CPU usage\nbecause of not constantly querying the recipe after every grid change."
+              },
+              {
+                "key": "/Generic/massCraftInterval",
+                "label": "massCraftInterval",
+                "description": "The interval in game ticks the massCraft operation is repeated at\n(Bedrock port: 0 = every frame, as fast as possible)",
+                "min": 0,
+                "max": 60
+              },
+              {
+                "key": "/Generic/massCraftIterations",
+                "label": "massCraftIterations",
+                "description": "How many massCraft iterations/attempts to do per execution.\nWith unstackable items or a full inventory and \"small recipe\"\nthis will need to be larger, as a shift + click craft to the inventory\nmight only craft 1 or 2 items per operation.",
+                "min": 1,
+                "max": 256
+              },
+              {
+                "key": "/Generic/massCraftSwapsOnly",
+                "label": "massCraftSwapsOnly",
+                "description": "Uses a newer method of filling the crafting grid,\nusing only swap slot packets.\n\nNote: Due to only using slot swap packets,\nno partial crafts are possible! And also no\nstack splitting will happen, at all."
+              },
+              {
+                "key": "/Generic/modMainToggle",
+                "label": "modMainToggle",
+                "description": "Can disable all the functionality of the entire mod"
+              },
+              {
+                "key": "/Generic/packetRateLimit",
+                "label": "packetRateLimit",
+                "description": "The limit of sent emulated slot click packets per game tick,\nif 'rateLimitClickPackets' is enabled",
+                "min": 1,
+                "max": 1024
+              },
+              {
+                "key": "/Generic/rateLimitClickPackets",
+                "label": "rateLimitClickPackets",
+                "description": "This is meant for compatibility with Spigot servers and similar,\nwhich apply rate limits to packets from the client.\nThis queues up the emulated slot click packets and sends\nthem rate limited over time. The limit per game tick can be set in 'packetRateLimit´."
+              },
+              {
+                "key": "/Generic/craftingRecipesSaveToFile",
+                "label": "craftingRecipesSaveToFile",
+                "description": "If enabled, then the crafting features recipes are saved to a file\ninside minecraft/itemscroller/recipes_worldorservername.nbt.\nThis makes the recipes persistent across game restarts."
+              },
+              {
+                "key": "/Generic/craftingRecipesSaveFileIsGlobal",
+                "label": "craftingRecipesSaveFileIsGlobal",
+                "description": "If true, then the recipe file is global, instead\n of being saved per-world or server"
+              },
+              {
+                "key": "/Generic/reverseScrollDirectionSingle",
+                "label": "reverseScrollDirectionSingle",
+                "description": "Reverse the scrolling direction for single item mode."
+              },
+              {
+                "key": "/Generic/reverseScrollDirectionStacks",
+                "label": "reverseScrollDirectionStacks",
+                "description": "Reverse the scrolling direction for full stacks mode."
+              },
+              {
+                "key": "/Generic/useSlotPositionAwareScrollDirection",
+                "label": "useSlotPositionAwareScrollDirection",
+                "description": "When enabled, the item movement direction depends\non the slots' y-position on screen. Might be derpy with more\ncomplex inventories, use with caution!"
+              },
+              {
+                "key": "/Generic/useRecipeCaching",
+                "label": "useRecipeCaching",
+                "description": "Enables caching the last used recipe in the crafting\nrecipe output item fetching code. This can help a lot\nwith lowering CPU usage when mass crafting stuff."
+              },
+              {
+                "key": "/Generic/villagerTradeUseGlobalFavorites",
+                "label": "villagerTradeUseGlobalFavorites",
+                "description": "Whether or not global (per-item-type) villager trade\nfavorites should be used."
+              },
+              {
+                "key": "/Generic/villagerTradeListRememberScrollPosition",
+                "label": "villagerTradeListRememberScrollPosition",
+                "description": "Remember and restore the last scroll position in the\ntrade list when re-opening the GUI"
+              },
+              {
+                "key": "/Toggles/enableCraftingFeatures",
+                "label": "enableCraftingFeatures",
+                "description": "Enables scrolling items to and from crafting grids,\nwith a built-in 18 recipe memory.\nHold down the Recipe key to see the stored recipes and\nto change the selection. While holding the Recipe key,\nyou can either scroll or press a number key to change the selection.\nA recipe is stored to the currently selected \"recipe slot\"\n by clicking pick block over a configured crafting output slot.\nThe supported crafting grids must be added to the scrollableCraftingGrids list."
+              },
+              {
+                "key": "/Toggles/enableDropkeyDropMatching",
+                "label": "enableDropkeyDropMatching",
+                "description": "Enables dropping all matching items from the same\ninventory with the hotkey"
+              },
+              {
+                "key": "/Toggles/enableRightClickCraftingOneStack",
+                "label": "enableRightClickCraftingOneStack",
+                "description": "Enables crafting up to one full stack when right clicking on\na slot that has been configured as a crafting output slot."
+              },
+              {
+                "key": "/Toggles/enableScrollingEverything",
+                "label": "enableScrollingEverything",
+                "description": "Enables scroll moving all items at once while\nholding the modifierMoveEverything keybind"
+              },
+              {
+                "key": "/Toggles/enableScrollingMatchingStacks",
+                "label": "enableScrollingMatchingStacks",
+                "description": "Enables scroll moving all matching stacks at once\nwhile holding the modifierMoveMatching keybind"
+              },
+              {
+                "key": "/Toggles/enableScrollingSingle",
+                "label": "enableScrollingSingle",
+                "description": "Enables moving items one item at a time by scrolling over a stack"
+              },
+              {
+                "key": "/Toggles/enableScrollingStacks",
+                "label": "enableScrollingStacks",
+                "description": "Enables moving entire stacks at a time by scrolling over a stack"
+              },
+              {
+                "key": "/Toggles/enableScrollingStacksFallback",
+                "label": "enableScrollingStacksFallback",
+                "description": "Enables a \"fallback\" mode for scrolling entire stacks\n(for example to a vanilla crafting table,\nwhere shift + click doesn't work)."
+              },
+              {
+                "key": "/Toggles/enableScrollingVillager",
+                "label": "enableScrollingVillager",
+                "description": "Enables special handling for the Villager GUIs.\n(Normally you can't shift click items in them.)\nHold shift and scroll up/down over the trade output slot."
+              },
+              {
+                "key": "/Toggles/enableShiftDropItems",
+                "label": "enableShiftDropItems",
+                "description": "Enables dropping all matching items at once by holding\nshift while clicking to drop a stack"
+              },
+              {
+                "key": "/Toggles/enableShiftPlaceItems",
+                "label": "enableShiftPlaceItems",
+                "description": "Enables moving all matching stacks at once by holding\nshift while placing items to an empty slot"
+              },
+              {
+                "key": "/Toggles/enableVillagerTradeFeatures",
+                "label": "enableVillagerTradeFeatures",
+                "description": "Enable trade favoriting and quick trade features for villagers.\nNote: The Shift + scrolling over the output slot is a separate feature\nand not affected by this option.\nThis option enables middle clicking to mark favorite trades,\nand right clicking on the trade list to fully trade that one trade."
+              },
+              {
+                "key": "/Hotkeys/openConfigGui/keys",
+                "label": "openConfigGui",
+                "description": "Open the in-game config GUI"
+              },
+              {
+                "key": "/Hotkeys/toggleModOnOff/keys",
+                "label": "toggleModOnOff",
+                "description": "Toggle all mod functionality ON/OFF"
+              },
+              {
+                "key": "/Hotkeys/craftEverything/keys",
+                "label": "craftEverything",
+                "description": "Craft everything possible once with the currently selected recipe"
+              },
+              {
+                "key": "/Hotkeys/dropAllMatching/keys",
+                "label": "dropAllMatching",
+                "description": "Drop all stacks identical to the hovered stack"
+              },
+              {
+                "key": "/Hotkeys/massCraft/keys",
+                "label": "massCraft",
+                "description": "Mass craft and throw out the results with the\ncurrently selected recipe as long as this\nkeybind is held down"
+              },
+              {
+                "key": "/Hotkeys/moveCraftResults/keys",
+                "label": "moveCraftResults",
+                "description": "Move all of the currently selected recipe's\noutput items from the player inventory\nto the other inventory"
+              },
+              {
+                "key": "/Hotkeys/recipeView/keys",
+                "label": "recipeView",
+                "description": "Show the Item Scroller recipe GUI"
+              },
+              {
+                "key": "/Hotkeys/slotDebug/keys",
+                "label": "slotDebug",
+                "description": "Print debug info for the hovered slot or GUI"
+              },
+              {
+                "key": "/Hotkeys/storeRecipe/keys",
+                "label": "storeRecipe",
+                "description": "Store a recipe while hovering over a crafting output item"
+              },
+              {
+                "key": "/Hotkeys/throwCraftResults/keys",
+                "label": "throwCraftResults",
+                "description": "Throw all of the currently selected recipe's\noutput items to the ground from the player inventory"
+              },
+              {
+                "key": "/Hotkeys/villagerTradeFavorites/keys",
+                "label": "villagerTradeFavorites",
+                "description": "Trade everything possible with all the favorited trades\nof the current villager"
+              },
+              {
+                "key": "/Hotkeys/modifierMoveEverything/keys",
+                "label": "modifierMoveEverything",
+                "description": "Modifier key to move ALL items to the other\ninventory when scrolling over a stack"
+              },
+              {
+                "key": "/Hotkeys/modifierMoveMatching/keys",
+                "label": "modifierMoveMatching",
+                "description": "Modifier key to move all matching items to the other\ninventory when scrolling over a stack"
+              },
+              {
+                "key": "/Hotkeys/modifierMoveStack/keys",
+                "label": "modifierMoveStack",
+                "description": "Modifier key to move the entire stack to the other\ninventory when scrolling over it"
+              },
+              {
+                "key": "/Hotkeys/modifierToggleVillagerGlobalFavorite/keys",
+                "label": "modifierToggleVillagerGlobalFavorite",
+                "description": "Modifier key to hold while middle clicking a trade,\nto toggle the global favorite state for that trade.\nGlobal favorites are used for villagers that don't\nhave any \"local\"/villager-specific favorites set."
+              },
+              {
+                "key": "/Hotkeys/keyDragMoveStacks/keys",
+                "label": "keyDragMoveStacks",
+                "description": "Key to move the entire stacks dragged over"
+              },
+              {
+                "key": "/Hotkeys/keyDragMoveLeaveOne/keys",
+                "label": "keyDragMoveLeaveOne",
+                "description": "Key to move all but the last item from\nall the stacks dragged over"
+              },
+              {
+                "key": "/Hotkeys/keyDragMoveMatching/keys",
+                "label": "keyDragMoveMatching",
+                "description": "Key to move all matching items dragged over"
+              },
+              {
+                "key": "/Hotkeys/keyDragMoveOne/keys",
+                "label": "keyDragMoveOne",
+                "description": "Key to move one item from each stack dragged over"
+              },
+              {
+                "key": "/Hotkeys/keyDragDropLeaveOne/keys",
+                "label": "keyDragDropLeaveOne",
+                "description": "Key to drop all but the last item from each stack dragged over"
+              },
+              {
+                "key": "/Hotkeys/keyDragDropSingle/keys",
+                "label": "keyDragDropSingle",
+                "description": "Key to drop one item from each stack dragged over"
+              },
+              {
+                "key": "/Hotkeys/keyDragDropStacks/keys",
+                "label": "keyDragDropStacks",
+                "description": "Key to drop the entire stacks dragged over"
+              },
+              {
+                "key": "/Hotkeys/keyMoveEverything/keys",
+                "label": "keyMoveEverything",
+                "description": "Key to move ALL items to the other\ninventory when clicking a stack"
+              },
+              {
+                "key": "/Hotkeys/wsMoveDownLeaveOne/keys",
+                "label": "wsMoveDownLeaveOne",
+                "description": "The key to move all but the last item from each stack\n\"down\" in the inventory"
+              },
+              {
+                "key": "/Hotkeys/wsMoveDownMatching/keys",
+                "label": "wsMoveDownMatching",
+                "description": "The key to move all matching items \"down\" in the inventory"
+              },
+              {
+                "key": "/Hotkeys/wsMoveDownSingle/keys",
+                "label": "wsMoveDownSingle",
+                "description": "The key to move single items \"down\" in the inventory"
+              },
+              {
+                "key": "/Hotkeys/wsMoveDownStacks/keys",
+                "label": "wsMoveDownStacks",
+                "description": "The key to move stacks \"down\" in the inventory"
+              },
+              {
+                "key": "/Hotkeys/wsMoveUpLeaveOne/keys",
+                "label": "wsMoveUpLeaveOne",
+                "description": "The key to move all but the last item from each stack\n\"up\" in the inventory"
+              },
+              {
+                "key": "/Hotkeys/wsMoveUpMatching/keys",
+                "label": "wsMoveUpMatching",
+                "description": "The key to move all matching items \"up\" in the inventory"
+              },
+              {
+                "key": "/Hotkeys/wsMoveUpSingle/keys",
+                "label": "wsMoveUpSingle",
+                "description": "The key to move single items \"up\" in the inventory"
+              },
+              {
+                "key": "/Hotkeys/wsMoveUpStacks/keys",
+                "label": "wsMoveUpStacks",
+                "description": "The key to move stacks \"up\" in the inventory"
+              },
+              {
+                "key": "/TweakerMore/autoCleanContainer",
+                "label": "autoCleanContainer",
+                "description": "Automatically drops everything in the opened container\nand then close the container"
+              },
+              {
+                "key": "/TweakerMore/autoCleanContainerIgnoreEnderChest",
+                "label": "autoCleanContainerIgnoreEnderChest",
+                "description": "Ignore ender chest container for autoCleanContainer"
+              },
+              {
+                "key": "/TweakerMore/autoFillContainer",
+                "label": "autoFillContainer",
+                "description": "Automatically fill the opened container with the most numerous item stack in your inventory\niff the item stack is the only most numerous one\nand then close the container"
+              },
+              {
+                "key": "/TweakerMore/autoFillContainerIgnoreEnderChest",
+                "label": "autoFillContainerIgnoreEnderChest",
+                "description": "Ignore ender chest container for autoFillContainer"
+              },
+              {
+                "key": "/TweakerMore/autoFillContainerThreshold",
+                "label": "autoFillContainerThreshold",
+                "description": "The minimum occupied slot amount for the item to trigger autoFillContainer\ne.g. if you always have 2 slots of firework rocket you can set the value to 3,\nthen your rockets will never be used to fill the container",
+                "min": 1,
+                "max": 36
+              },
+              {
+                "key": "/TweakerMore/autoVillagerTradeFavorites",
+                "label": "autoVillagerTradeFavorites",
+                "description": "Automatically trigger the villagerTradeFavorites feature when a merchant screen is opened\nand then close the merchant screen"
+              },
+              {
+                "key": "/TweakerMore/autoCleanContainerToggle/keys",
+                "label": "autoCleanContainerToggle",
+                "description": "Toggle autoCleanContainer ON/OFF"
+              },
+              {
+                "key": "/TweakerMore/autoFillContainerToggle/keys",
+                "label": "autoFillContainerToggle",
+                "description": "Toggle autoFillContainer ON/OFF"
+              },
+              {
+                "key": "/TweakerMore/autoVillagerTradeFavoritesToggle/keys",
+                "label": "autoVillagerTradeFavoritesToggle",
+                "description": "Toggle autoVillagerTradeFavorites ON/OFF"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

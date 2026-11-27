@@ -1,0 +1,8 @@
+.xmake/
+build/
+bin/
+vsxmake*/
+.vs/
+*.user
+compile_commands.json
+dist/
