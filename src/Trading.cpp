@@ -24,9 +24,11 @@
 #include "mc/locale/I18n.h"
 #include "mc/client/game/ClientInstance.h"
 #include "mc/client/network/ClientNetworkHandler.h"
+#include "mc/deps/nbt/ByteTag.h"
 #include "mc/deps/nbt/CompoundTag.h"
 #include "mc/deps/nbt/IntTag.h"
 #include "mc/deps/nbt/ListTag.h"
+#include "mc/deps/nbt/ShortTag.h"
 #include "mc/deps/nbt/StringTag.h"
 #include "mc/deps/nbt/Tag.h"
 #include "mc/deps/nbt/UniqueTagPtr.h"
@@ -66,11 +68,20 @@ namespace {
 // FNV-1a 32 of the trade screen's row button name.
 constexpr uint kSelectRow = 2196830738u; // "button.trade_select"
 
-// TradeType: matches on item type only
+// TradeType: the item types plus their data value and enchantments, so trades of
+// the same item (enchanted books, potions, wool colors) are told apart.
+// Entries saved before the details were stored (exact = false) match on type only.
 struct TradeType {
     std::string buy1, buy2, sell;
-    bool        operator==(TradeType const&) const = default;
+    std::string buy1Detail, buy2Detail, sellDetail;
+    bool        exact = true;
 };
+
+// does the saved favorite `fav` stand for the trade `t`
+bool matches(TradeType const& fav, TradeType const& t) {
+    if (fav.buy1 != t.buy1 || fav.buy2 != t.buy2 || fav.sell != t.sell) return false;
+    return !fav.exact || (fav.buy1Detail == t.buy1Detail && fav.buy2Detail == t.buy2Detail && fav.sellDetail == t.sellDetail);
+}
 
 struct VillagerData {
     // Favorite trades in toggle order. Java keeps the original trade index; the
@@ -122,6 +133,30 @@ std::filesystem::path dataPath() {
     return configDir() / (gWorld.empty() ? std::string("villager_data.json") : "villager_data_" + sanitize(gWorld) + ".json");
 }
 
+TradeType fromJson(nlohmann::json const& j) {
+    TradeType t;
+    t.buy1  = j.value("Buy1", std::string());
+    t.buy2  = j.value("Buy2", std::string());
+    t.sell  = j.value("Sell", std::string());
+    t.exact = j.contains("SellDetail");
+    if (t.exact) {
+        t.buy1Detail = j.value("Buy1Detail", std::string());
+        t.buy2Detail = j.value("Buy2Detail", std::string());
+        t.sellDetail = j.value("SellDetail", std::string());
+    }
+    return t;
+}
+
+nlohmann::json toJson(TradeType const& t) {
+    nlohmann::json j{{"Buy1", t.buy1}, {"Buy2", t.buy2}, {"Sell", t.sell}};
+    if (t.exact) {
+        j["Buy1Detail"] = t.buy1Detail;
+        j["Buy2Detail"] = t.buy2Detail;
+        j["SellDetail"] = t.sellDetail;
+    }
+    return j;
+}
+
 void load() {
     gVillagers.clear();
     gGlobal.clear();
@@ -135,13 +170,12 @@ void load() {
             VillagerData d;
             d.listPosition = v.value("ListPosition", 0);
             for (auto const& f : v.value("Favorites", nlohmann::json::array())) {
-                if (f.is_object())
-                    d.favorites.push_back({f.value("Buy1", std::string()), f.value("Buy2", std::string()), f.value("Sell", std::string())});
+                if (f.is_object()) d.favorites.push_back(fromJson(f));
             }
             gVillagers[v.value("UUID", 0LL)] = std::move(d);
         }
         for (auto const& g : j.value("GlobalFavorites", nlohmann::json::array())) {
-            gGlobal.push_back({g.value("Buy1", std::string()), g.value("Buy2", std::string()), g.value("Sell", std::string())});
+            if (g.is_object()) gGlobal.push_back(fromJson(g));
         }
     } catch (...) {}
 }
@@ -165,10 +199,67 @@ std::vector<MerchantRecipe>* offersOf(ContainerScreenController& screen) {
 
 long long villagerId(Ctx& ctx) { return ctx.screen.mEntityUniqueID.get().rawID; }
 
-std::string typeName(ItemInstance const& i) { return i.isNull() || i.mCount == 0 ? std::string() : i.getTypeName(); }
+std::string typeName(ItemStackBase const& i) { return i.isNull() || i.mCount == 0 ? std::string() : i.getTypeName(); }
+
+int tagNumber(Tag const* t) {
+    if (!t) return 0;
+    switch (t->getId()) {
+    case Tag::Type::Byte: return static_cast<ByteTag const*>(t)->data;
+    case Tag::Type::Short: return static_cast<ShortTag const*>(t)->data;
+    case Tag::Type::Int: return static_cast<IntTag const*>(t)->data;
+    default: return 0;
+    }
+}
+
+// "<data value>" plus "#<id>:<level>,..." for the enchantments (sorted)
+std::string detailOf(ItemStackBase const& i) {
+    if (i.isNull() || i.mCount == 0) return {};
+    std::string out = std::to_string(i.mAuxValue);
+    auto const* user = i.mUserData.get();
+    if (!user) return out;
+    auto const* ench = user->get("ench");
+    if (!ench || ench->getId() != Tag::Type::List) return out;
+    std::vector<std::pair<int, int>> list;
+    for (auto const& e : *static_cast<ListTag const*>(ench)) {
+        if (!e || e->getId() != Tag::Type::Compound) continue;
+        auto const& c = static_cast<CompoundTag const&>(*e);
+        list.emplace_back(tagNumber(c.get("id")), tagNumber(c.get("lvl")));
+    }
+    if (list.empty()) return out;
+    std::sort(list.begin(), list.end());
+    out += '#';
+    for (size_t k = 0; k < list.size(); ++k) {
+        if (k) out += ',';
+        out += std::to_string(list[k].first) + ':' + std::to_string(list[k].second);
+    }
+    return out;
+}
 
 TradeType typeOf(MerchantRecipe const& r) {
-    return {typeName(r.mBuyA.get()), typeName(r.mBuyB.get()), typeName(r.mSell.get())};
+    auto const& a = r.mBuyA.get();
+    auto const& b = r.mBuyB.get();
+    auto const& s = r.mSell.get();
+    return {typeName(a), typeName(b), typeName(s), detailOf(a), detailOf(b), detailOf(s)};
+}
+
+// the same from a recipe as the server sends it
+TradeType typeOf(CompoundTag const& recipe) {
+    TradeType t;
+    std::pair<std::string_view, std::pair<std::string*, std::string*>> parts[] = {
+        {"buyA", {&t.buy1, &t.buy1Detail}},
+        {"buyB", {&t.buy2, &t.buy2Detail}},
+        {"sell", {&t.sell, &t.sellDetail}},
+    };
+    for (auto& [key, out] : parts) {
+        auto const* item = recipe.get(key);
+        if (!item || item->getId() != Tag::Type::Compound) continue;
+        try {
+            ItemStack stack = ItemStack::fromTag(*static_cast<CompoundTag const*>(item));
+            *out.first      = typeName(stack);
+            *out.second     = detailOf(stack);
+        } catch (...) {}
+    }
+    return t;
 }
 
 struct Favorites {
@@ -196,7 +287,7 @@ Favorites favoritesFor(Ctx& ctx, std::vector<MerchantRecipe> const& offers) {
     std::vector<bool> used(offers.size(), false);
     for (auto const& t : *types) {
         for (size_t i = 0; i < offers.size(); ++i) {
-            if (!used[i] && typeOf(offers[i]) == t) {
+            if (!used[i] && matches(t, typeOf(offers[i]))) {
                 used[i] = true;
                 f.indices.push_back(static_cast<int>(i));
                 break;
@@ -212,15 +303,6 @@ Favorites favoritesFor(Ctx& ctx, std::vector<MerchantRecipe> const& offers) {
 // unlocked move to the front of the first tier before the game builds the
 // list. Trades are executed by their recipe net id, so the order is client-side.
 // ---------------------------------------------------------------------------
-
-std::string nbtItemName(CompoundTag const& recipe, std::string_view key) {
-    auto const* item = recipe.get(key);
-    if (!item || item->getId() != Tag::Type::Compound) return {};
-    auto const* name = static_cast<CompoundTag const*>(item)->get("Name");
-    if (!name || name->getId() != Tag::Type::String) return {};
-    std::string const& s = *static_cast<StringTag const*>(name);
-    return s == "minecraft:air" ? std::string() : s;
-}
 
 void sortFavoritesFirst(UpdateTradePacketPayload& payload) {
     bool        global = false;
@@ -238,8 +320,7 @@ void sortFavoritesFirst(UpdateTradePacketPayload& payload) {
             auto* entry = list[i].get();
             if (taken[i] || !entry || entry->getId() != Tag::Type::Compound) continue;
             auto&     recipe = static_cast<CompoundTag&>(*entry);
-            TradeType type{nbtItemName(recipe, "buyA"), nbtItemName(recipe, "buyB"), nbtItemName(recipe, "sell")};
-            if (!(type == t)) continue;
+            if (!matches(t, typeOf(recipe))) continue;
             int tier = 0;
             if (auto const* tierTag = recipe.get("tier"); tierTag && tierTag->getId() == Tag::Type::Int)
                 tier = static_cast<IntTag const*>(tierTag)->data;
@@ -535,11 +616,11 @@ void save() {
         for (auto const& [id, d] : gVillagers) {
             if (d.favorites.empty() && d.listPosition == 0) continue;
             auto favs = nlohmann::json::array();
-            for (auto const& t : d.favorites) favs.push_back({{"Buy1", t.buy1}, {"Buy2", t.buy2}, {"Sell", t.sell}});
+            for (auto const& t : d.favorites) favs.push_back(toJson(t));
             vs.push_back({{"UUID", id}, {"ListPosition", d.listPosition}, {"Favorites", favs}});
         }
         auto& gs = j["GlobalFavorites"] = nlohmann::json::array();
-        for (auto const& t : gGlobal) gs.push_back({{"Buy1", t.buy1}, {"Buy2", t.buy2}, {"Sell", t.sell}});
+        for (auto const& t : gGlobal) gs.push_back(toJson(t));
         std::filesystem::create_directories(configDir());
         std::ofstream out(dataPath());
         out << j.dump(2);
@@ -559,7 +640,7 @@ void middleClickRow(Ctx& ctx, int tier, int row, bool global) {
     if (index < 0 || index >= static_cast<int>(offers->size())) return;
     auto  t    = typeOf((*offers)[static_cast<size_t>(index)]);
     auto& list = global ? gGlobal : gVillagers[villagerId(ctx)].favorites;
-    auto  it   = std::find(list.begin(), list.end(), t);
+    auto  it   = std::find_if(list.begin(), list.end(), [&](TradeType const& f) { return matches(f, t); });
     if (it == list.end()) list.push_back(t);
     else list.erase(it);
     markDirty();
@@ -768,6 +849,10 @@ int tick(Ctx& ctx, int budget) {
 }
 
 bool busy() { return !gJobs.empty(); }
+
+void screenGone(ContainerScreenController const* screen) {
+    if (screen && gAutoScreen == screen) gAutoScreen = nullptr;
+}
 
 bool takeRelayoutRequest() { return std::exchange(gRelayout, false); }
 

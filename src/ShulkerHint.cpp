@@ -45,6 +45,7 @@
 #include "mc/client/gui/TextMeasureData.h"
 #include "mc/client/gui/controls/UIControl.h"
 #include "mc/client/gui/controls/UIPropertyBag.h"
+#include "mc/client/gui/controls/renderers/HoverTextRenderer.h"
 #include "mc/client/gui/controls/renderers/IInventoryItemRendererRenderContext.h"
 #include "mc/client/gui/controls/renderers/InventoryItemRenderOwnerData.h"
 #include "mc/client/gui/controls/renderers/InventoryItemRenderer.h"
@@ -223,6 +224,7 @@ struct Mark {
 struct ViewMarks {
     std::vector<Mark> pending, shown;
     int               calls = 0; // slot renders since the screen started drawing
+    size_t            drawn = 0; // pending marks already drawn this frame (before a tooltip)
 };
 std::mutex                                        gMarksMutex;
 std::unordered_map<ScreenView const*, ViewMarks> gByView;
@@ -435,6 +437,41 @@ void beforeRender(ll::event::BeforeUIRenderEvent& event) {
     auto& vm = gByView[gView];
     vm.pending.clear();
     vm.calls = 0;
+    vm.drawn = 0;
+}
+
+void drawMarks(MinecraftUIRenderContext& ui, std::vector<Mark> const& marks);
+
+// Tooltips are drawn by the hover renderer after the slots: the marks drawn so
+// far go first, so the tooltip covers them.
+LL_TYPE_INSTANCE_HOOK(
+    TooltipHook,
+    ll::memory::HookPriority::Normal,
+    HoverTextRenderer,
+    &HoverTextRenderer::$render,
+    void,
+    MinecraftUIRenderContext& renderContext,
+    IClientInstance&          client,
+    UIControl&                owner,
+    int                       pass
+) {
+    std::vector<Mark> marks;
+    {
+        std::lock_guard lock(gMarksMutex);
+        if (gView) {
+            auto& vm = gByView[gView];
+            if (vm.drawn < vm.pending.size()) {
+                marks.assign(vm.pending.begin() + static_cast<long long>(vm.drawn), vm.pending.end());
+                vm.drawn = vm.pending.size();
+            }
+        }
+    }
+    if (!marks.empty()) {
+        try {
+            drawMarks(renderContext, marks);
+        } catch (...) {}
+    }
+    origin(renderContext, client, owner, pass);
 }
 
 void afterRender(ll::event::AfterUIRenderEvent& event) {
@@ -443,19 +480,26 @@ void afterRender(ll::event::AfterUIRenderEvent& event) {
         std::lock_guard lock(gMarksMutex);
         auto& vm = gByView[&event.screenView()];
         // empty slots are not drawn at all: what this frame drew is all there is
-        vm.shown = std::move(vm.pending);
+        size_t drawn = std::min(vm.drawn, vm.pending.size());
+        vm.shown     = std::move(vm.pending);
         vm.pending.clear();
         vm.calls     = 0;
+        vm.drawn     = 0;
         gOrphanCalls = 0;
         gView        = nullptr;
-        marks        = vm.shown;
+        marks.assign(vm.shown.begin() + static_cast<long long>(drawn), vm.shown.end()); // the rest
     }
     if (marks.empty()) return;
     try {
         if (suppress::hidden(event.screenView().mController.get())) return;
+        drawMarks(event.uiRenderContext(), marks);
+    } catch (...) {}
+}
+
+void drawMarks(MinecraftUIRenderContext& ui, std::vector<Mark> const& marks) {
+    try {
         auto client = ll::service::getClientInstance();
         if (!client) return;
-        auto& ui = event.uiRenderContext();
         auto  fill = [&](float x, float y, float w, float h, unsigned c) {
             ui.fillRectangle(RectangleArea{x, x + w, y, y + h}, rgb(c), 1.0f);
         };
@@ -509,6 +553,7 @@ void afterRender(ll::event::AfterUIRenderEvent& event) {
 }
 
 bool                  gHook = false;
+bool                  gTooltipHook = false;
 ll::event::ListenerPtr gListener;
 ll::event::ListenerPtr gBeforeListener;
 
@@ -516,12 +561,14 @@ ll::event::ListenerPtr gBeforeListener;
 
 bool install() {
     if (!gHook) gHook = SlotItemRenderHook::hook(true) == 0 && SlotOwnerHook::hook(true) == 0;
+    if (!gTooltipHook) gTooltipHook = TooltipHook::hook(true) == 0;
     if (!gListener) gListener = ll::event::EventBus::getInstance().emplaceListener<ll::event::AfterUIRenderEvent>(afterRender);
     if (!gBeforeListener) gBeforeListener = ll::event::EventBus::getInstance().emplaceListener<ll::event::BeforeUIRenderEvent>(beforeRender);
     return gHook;
 }
 
 void uninstall() {
+    if (gTooltipHook && TooltipHook::unhook(true)) gTooltipHook = false;
     if (gHook) {
         SlotItemRenderHook::unhook(true);
         SlotOwnerHook::unhook(true);

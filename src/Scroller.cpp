@@ -953,7 +953,8 @@ LL_TYPE_INSTANCE_HOOK(Trade2LeaveHook, ll::memory::HookPriority::Normal, Trade2S
 }
 LL_TYPE_INSTANCE_HOOK(ContainerDtorHook, ll::memory::HookPriority::Normal, ContainerScreenController, &ContainerScreenController::$dtor, void) {
     onScreenLeave(this);
-    suppress::reveal(this);
+    trading::screenGone(this);
+    suppress::forget(this);
     origin();
 }
 

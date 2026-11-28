@@ -499,6 +499,16 @@ namespace {
 bool hiding() { return active(); }
 } // namespace
 
+void forget(ScreenController const* screen) {
+    if (!screen) return;
+    ScreenController const* expected = screen;
+    if (gHidden.compare_exchange_strong(expected, nullptr)) restoreRoot();
+    for (auto* a : {&gChecked, &gRevealed, &gLeft, &gEntered}) {
+        expected = screen;
+        a->compare_exchange_strong(expected, nullptr);
+    }
+}
+
 bool install() {
     gGrabHook     = ConfigGrabMouseHook::hook(true) == 0;
     gOpenHook     = HideOpenHook::hook(true) == 0;

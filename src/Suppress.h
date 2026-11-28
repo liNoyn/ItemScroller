@@ -26,4 +26,8 @@ void left(ScreenController const* screen);
 // screen before that leaves it half closed.
 bool entered(ScreenController const* screen);
 
+// The screen is destroyed: forget everything about it, as a new screen may be
+// made at the same address.
+void forget(ScreenController const* screen);
+
 } // namespace item_scroller::suppress

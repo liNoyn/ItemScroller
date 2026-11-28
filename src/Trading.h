@@ -32,6 +32,9 @@ int  tick(Ctx& ctx, int budget);
 bool busy();
 void cancel();
 
+// The screen is destroyed (a new one may be made at the same address).
+void screenGone(ContainerScreenController const* screen);
+
 // True once after the trade list was re-sorted in place: the screen tick then
 // asks for a full rebind / relayout so the rows are rebuilt.
 bool takeRelayoutRequest();

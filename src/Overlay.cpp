@@ -73,7 +73,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.8.0"
+#define ITEM_SCROLLER_VERSION "0.8.1"
 
 namespace item_scroller::overlay {
 
