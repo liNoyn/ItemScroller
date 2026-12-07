@@ -1,52 +1,56 @@
+<p align="left">
+  <a href="README.ja.md">日本語</a>
+</p>
+
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for Bedrock"></p>
 
 # Item Scroller for Bedrock
 
-作者: **Noyn**
+Author: **Noyn**
 
-Minecraft **Bedrock Edition** 向けの LeviLamina クライアント Mod です。
-Java 版の便利 Mod **Item Scroller**（masa 氏）を移植し、**TweakerMore**（Fallen-Breath 氏）と **AmaTweaks**（pugur523 氏）の一部の機能も加えています。
+A LeviLamina client mod for Minecraft **Bedrock Edition**.
+It ports the useful Java Edition mod **Item Scroller** (by masa), and adds some features from **TweakerMore** (by Fallen-Breath) and **AmaTweaks** (by pugur523).
 
-マウスホイールやドラッグでアイテムをすばやく移動したり、登録したレシピで大量クラフトしたり、村人との取引やチェストの補充を自動化したりできます。
-
----
-
-## 目次
-
-1. [動作環境](#動作環境)
-2. [インストール](#インストール)
-3. [はじめに：設定画面を開く](#はじめに設定画面を開く)
-4. [アイテムの移動](#アイテムの移動)
-5. [クラフト](#クラフト)
-6. [村人との取引](#村人との取引)
-7. [自動化（TweakerMore）](#自動化tweakermore)
-8. [AmaTweaks の機能](#amatweaks-の機能)
-9. [設定画面の使い方](#設定画面の使い方)
-10. [保存されるファイル](#保存されるファイル)
-11. [Java 版との違い](#java-版との違い)
-12. [困ったとき](#困ったとき)
-13. [ビルド方法](#ビルド方法)
-14. [クレジットとライセンス](#クレジットとライセンス)
+Move items quickly with the mouse wheel or by dragging, mass-craft with registered recipes, and automate trading with villagers and restocking from chests.
 
 ---
 
-## 動作環境
+## Table of Contents
 
-| 項目 | 対応バージョン |
+1. [Requirements](#requirements)
+2. [Installation](#installation)
+3. [Getting Started: Opening the Settings Screen](#getting-started-opening-the-settings-screen)
+4. [Moving Items](#moving-items)
+5. [Crafting](#crafting)
+6. [Trading with Villagers](#trading-with-villagers)
+7. [Automation (TweakerMore)](#automation-tweakermore)
+8. [AmaTweaks Features](#amatweaks-features)
+9. [Using the Settings Screen](#using-the-settings-screen)
+10. [Saved Files](#saved-files)
+11. [Differences from the Java Edition](#differences-from-the-java-edition)
+12. [Troubleshooting](#troubleshooting)
+13. [Building](#building)
+14. [Credits and License](#credits-and-license)
+
+---
+
+## Requirements
+
+| Item | Supported Version |
 |---|---|
-| Minecraft | Bedrock Edition 1.26.60（Windows） |
-| LeviLamina | 26.60（クライアント版） |
-| 遊び方 | シングルプレイ・サーバーどちらでも動きます |
+| Minecraft | Bedrock Edition 1.26.60 (Windows) |
+| LeviLamina | 26.60 (client version) |
+| Play style | Works in both singleplayer and on servers |
 
-> アイテムの移動は、ゲーム自身の操作（クリックや Shift+クリックと同じ処理）を使って行います。インベントリをサーバー側で管理しているサーバーでも動作します。
+> Moving items uses the game's own actions (the same operations as clicking and Shift+clicking). It also works on servers that manage inventories server-side.
 
 ---
 
-## インストール
+## Installation
 
-1. [Releases](../../releases) から `ItemScroller-x.y.z.zip` をダウンロードします。
-2. zip を展開すると `ItemScroller` フォルダができます。
-3. そのフォルダを、LeviLamina の `mods` フォルダにそのまま入れます。
+1. Download `ItemScroller-x.y.z.zip` from [Releases](../../releases).
+2. Extract the zip to get the `ItemScroller` folder.
+3. Put that folder into LeviLamina's `mods` folder as-is.
 
 ```
 mods/
@@ -55,315 +59,315 @@ mods/
    ├─ manifest.json
    ├─ modmenu.json
    ├─ README.md
-   └─ fonts/          ← 設定画面のフォントとライセンス文
+   └─ fonts/          ← Fonts for the settings screen, with their license texts
 ```
 
-4. ゲームを起動すると読み込まれます。設定は初回起動時に `mods/ItemScroller/config/` に作られます。
+4. Launch the game and it will load. Settings are created in `mods/ItemScroller/config/` on the first launch.
 
-> ゲームを起動したまま DLL を上書きすることはできません。更新するときはゲームを閉じてから入れ替えてください。
-
----
-
-## はじめに：設定画面を開く
-
-ゲーム中（画面を何も開いていないとき）に **I + C** を押すと設定画面が開きます。**Esc** で閉じます。
-
-- 機能ごとのオン / オフ、細かい設定、キーの割り当ては、すべてこの画面で変えられます。
-- 文字を打つとそのまま検索できます（日本語名・英語名のどちらでも見つかります）。
-
-詳しくは [設定画面の使い方](#設定画面の使い方) を見てください。
+> You cannot overwrite the DLL while the game is running. Close the game before replacing it when updating.
 
 ---
 
-## アイテムの移動
+## Getting Started: Opening the Settings Screen
 
-インベントリやチェストなどの画面で使います。キーはすべて設定画面の「キー割当」で変更できます。
+While playing (with no screen open), press **I + C** to open the settings screen. Press **Esc** to close it.
 
-### ホイール（スロットの上で、カーソルに何も持っていないとき）
+- Each feature's on/off switch, detailed settings, and keybinds can all be changed from this screen.
+- Typing searches as you type (matches both Japanese and English names).
 
-| 押しているキー | ホイール上：反対側へ移す | ホイール下：こちらへ引き込む |
+See [Using the Settings Screen](#using-the-settings-screen) for details.
+
+---
+
+## Moving Items
+
+Use these on inventory, chest, and other container screens. All keys can be changed under "Keybinds" in the settings screen.
+
+### Wheel (over a slot, with nothing on the cursor)
+
+| Key held | Scroll up: move to the other side | Scroll down: pull to this side |
 |---|---|---|
-| なし | 1 個 | 同じアイテムを 1 個 |
-| **Shift** | スタックごと | スタックを満杯にする |
-| **Alt** | 同じアイテムを全部 | 同じアイテムを全部 |
-| **Alt + Shift** | 全部 | 全部 |
+| None | 1 item | 1 of the same item |
+| **Shift** | A whole stack | Fill the stack |
+| **Alt** | All of the same item | All of the same item |
+| **Alt + Shift** | Everything | Everything |
 
-### ドラッグ・クリック
+### Drag and Click
 
-| 操作 | 動き |
+| Action | Behaviour |
 |---|---|
-| **Shift + 左ドラッグ** | なぞったスタックをまとめて移す |
-| **Ctrl + 左ドラッグ** | なぞったスタックから 1 個ずつ移す |
-| **Shift + 右ドラッグ** | 1 個だけ残して移す |
-| **Alt + 左ドラッグ** | 同じアイテムをまとめて移す |
-| **Alt + Shift + 左クリック** | 全部移す |
-| **Q + 左ドラッグ** | 1 個ずつ捨てる |
-| **Shift + Q + 左ドラッグ** | スタックごと捨てる |
-| **Shift + Q + 右ドラッグ** | 1 個だけ残して捨てる |
-| **W / S + クリック** | インベントリの上の段 / 下の段へ移す（Shift でスタック、Alt で同じアイテム） |
-| **Ctrl + Shift + Q** | カーソル下と同じアイテムを全部捨てる |
+| **Shift + left-drag** | Move all the stacks you drag over together |
+| **Ctrl + left-drag** | Move one item at a time from the stacks you drag over |
+| **Shift + right-drag** | Move everything except one item |
+| **Alt + left-drag** | Move all of the same item together |
+| **Alt + Shift + left-click** | Move everything |
+| **Q + left-drag** | Throw away one item at a time |
+| **Shift + Q + left-drag** | Throw away whole stacks |
+| **Shift + Q + right-drag** | Throw away everything except one item |
+| **W / S + click** | Move to the upper / lower row of the inventory (Shift: a stack, Alt: the same item) |
+| **Ctrl + Shift + Q** | Throw away all of the same item as the one under the cursor |
 
 ---
 
-## クラフト
+## Crafting
 
-作業台と、インベントリの 2×2 クラフトで使えます。
+Works at a crafting table and in the 2×2 crafting grid in the inventory.
 
-### レシピ一覧（A を押している間）
+### Recipe List (while holding A)
 
-コンテナの左側にレシピ一覧が出ます。**18 件 × 8 ページ、全部で 144 件**まで覚えられます。
+The recipe list appears to the left of the container. You can remember up to **18 entries × 8 pages, 144 in total**.
 
-| 操作 | 動き |
+| Action | Behaviour |
 |---|---|
-| ホイール | 選択を 1 つずつ前後に動かす |
-| **1〜9** | 1〜9 番を選ぶ |
-| **↑ / ↓** | 1 つずつ動かす |
-| **← / →** | 9 個ずつ動かす（Shift で 18 個ずつ） |
-| 左クリック | 選ぶ。もう一度クリックで材料を置く（Shift で満杯まで） |
-| 右クリック | 材料を置いてクラフトもする（Shift で全部、Q を押しながらだと捨てる） |
-| 中クリック | クラフト枠を空にする |
+| Wheel | Move the selection one entry at a time |
+| **1–9** | Select entry 1–9 |
+| **↑ / ↓** | Move one entry at a time |
+| **← / →** | Move 9 entries at a time (Shift: 18 at a time) |
+| Left-click | Select. Click again to place the ingredients (Shift: fill to the maximum) |
+| Right-click | Place the ingredients and craft as well (Shift: craft all, hold Q to throw the result away instead) |
+| Middle-click | Clear the crafting grid |
 
-### レシピの登録
+### Registering a Recipe
 
-1. クラフト枠に材料を並べて、完成品が出ている状態にします。
-2. **A を押してレシピ一覧を出したまま、完成品の欄を中クリック**すると、選んでいる枠に登録されます。
-3. 完成品の欄が空のときに中クリックすると、その枠のレシピを消します。
+1. Arrange the ingredients in the crafting grid so the result is showing.
+2. **While holding A to show the recipe list, middle-click the result slot** to register it in the selected slot.
+3. Middle-clicking the result slot while it is empty clears the recipe in that slot.
 
-### 完成品の欄での操作
+### Actions in the Result Slot
 
-| 操作 | 動き |
+| Action | Behaviour |
 |---|---|
-| ホイール上 | 1 回クラフト（Shift で Shift+クリック相当、Alt + Shift で材料を補充しながらできる限り） |
-| ホイール下 | レシピの材料を枠に置く（Shift で満杯まで） |
-| 右クリック | 1 スタックになるまでカーソルにクラフト |
+| Scroll up | Craft once (Shift: same as Shift+click, Alt + Shift: craft as much as possible while restocking ingredients) |
+| Scroll down | Place the recipe's ingredients in the grid (Shift: fill to the maximum) |
+| Right-click | Craft onto the cursor until it holds one stack |
 
-### クラフト用のキー
+### Crafting Keys
 
-| キー | 動き |
+| Key | Behaviour |
 |---|---|
-| **Ctrl + C** | 選んでいるレシピで、できる限りクラフトする |
-| **Ctrl + Alt + C（押している間）** | **大量クラフト**：材料を補充しながらクラフトし、完成品を捨て続ける |
-| **Ctrl + M** | 完成品を反対側のインベントリへ移す |
-| **Ctrl + T** | 完成品を捨てる |
+| **Ctrl + C** | Craft as much as possible with the selected recipe |
+| **Ctrl + Alt + C (while held)** | **Mass craft**: keep crafting while restocking ingredients, and keep throwing the results away |
+| **Ctrl + M** | Move the result to the other inventory |
+| **Ctrl + T** | Throw the result away |
 
-#### 大量クラフトについて
+#### About Mass Crafting
 
-- インベントリが材料で満杯でも、完成品を投げ捨てながら続けます。
-- サーバーとのやり取りがずれないよう、サーバーの返事を待ちながら、1 往復でできるだけ多くクラフトします。
-- インベントリが満杯のときは、完成品をカーソルに重ねてからまとめて投げ捨てます。
-- 速さは次の 3 つの設定で決まります。初期値は、切断されにくく十分に速い値にしてあります。
-  | 設定 | 内容 | 初期値 | 最大 |
+- Even if the inventory is full of ingredients, it keeps going while throwing the results away.
+- To stay in sync with the server, it waits for the server's reply and crafts as much as possible in one round trip.
+- When the inventory is full, it stacks the results onto the cursor and then throws them away together.
+- Speed is set by these 3 settings. The defaults are fast enough while making disconnections unlikely.
+  | Setting | Meaning | Default | Maximum |
   |---|---|---|---|
-  | `massCraftIterations`（1回あたりのクラフト数） | 1 往復でクラフトする回数の上限 | 72 | 256 |
-  | `massCraftRequestBudget`（1パケットあたりの最大操作数） | 1 パケットに入れる操作の数 | 90 | 100 |
-  | `massCraftThrowLimit`（1パケットあたりの最大投げ捨て数） | 1 パケットで投げ捨てるクラフトの数 | 64 | 64 |
-- 実際の 1 往復あたりのクラフト数は最大操作数で決まり、100 でも約 70 回が上限です。そのため 1回あたりのクラフト数を 72 より上げても速くなりません。
-- エメラルドブロック → エメラルドなど一部のレシピは、最大操作数 100 で切断されることがあります。切断される場合は 90 以下にしてください。
-- 1 つのパケットに操作を詰め込みすぎるとサーバーから切断されるため、最大値は切断されない範囲（1.26.60 で確認）にしてあります。
-- Ctrl+Alt+C の **C を押し続けても反応しない**ときは、ほかのソフトがこのショートカットを使っている可能性があります。その場合でも、C を押して始めたあと **Ctrl と Alt を押している間**は続きます。気になる場合はキーを変えてください。
+  | `massCraftIterations` (crafts per round) | Maximum number of crafts in one round trip | 72 | 256 |
+  | `massCraftRequestBudget` (maximum operations per packet) | Number of operations put in one packet | 90 | 100 |
+  | `massCraftThrowLimit` (maximum throws per packet) | Number of crafted items thrown away in one packet | 64 | 64 |
+- The actual number of crafts per round trip is set by the maximum operations, and is about 70 at most even at 100. Raising the crafts per round above 72 therefore does not make it faster.
+- Some recipes, such as emerald block → emerald, may disconnect at a maximum operations value of 100. If you disconnect, lower it to 90 or below.
+- Packing too many operations into one packet disconnects you from the server, so the maximum values are set within the range that does not disconnect (verified on 1.26.60).
+- If holding **C** in Ctrl+Alt+C **does nothing**, another program may be using that shortcut. Even then, once you start by pressing C, it keeps going **while Ctrl and Alt are held**. Change the key if it bothers you.
 
 ---
 
-## 村人との取引
+## Trading with Villagers
 
-| 操作 | 動き |
+| Action | Behaviour |
 |---|---|
-| 取引一覧を **中クリック** | その村人のお気に入りに追加・解除 |
-| **Shift + 中クリック** | どの村人にも共通の「全体お気に入り」に追加・解除 |
-| 取引一覧を **右クリック** | 材料がなくなるか、インベントリが満杯になるまで取引をくり返す |
-| 結果欄で **ホイール上** | 1 回取引する |
-| 結果欄で **ホイール下** | 材料を材料欄に入れる（Shift で満杯まで） |
+| **Middle-click** a trade in the list | Add to / remove from that villager's favorites |
+| **Shift + middle-click** | Add to / remove from the "global favorites" shared by all villagers |
+| **Right-click** a trade in the list | Repeat the trade until the ingredients run out or the inventory is full |
+| Scroll up on the result slot | Trade once |
+| Scroll down on the result slot | Put the ingredients into the ingredient slots (Shift: fill to the maximum) |
 
-- お気に入りの取引には星が付きます（村人ごとのお気に入りは黄色、全体お気に入りは紫）。
-- お気に入りに登録した取引は、すぐに一覧の一番上へ移動します。
-- お気に入りはアイテムの種類に加えてデータ値とエンチャントも見て区別します（修繕の本と効率強化の本は別の取引）。0.8.0 以前に登録したお気に入りは種類だけで判定されるので、区別したいものは一度外して付け直してください。
-- `villagerTradeFavorites` のキー（初期状態は未設定）を押すと、お気に入りの取引をまとめて行います。
+- Favorite trades get a star (yellow for per-villager favorites, purple for global favorites).
+- A trade added to favorites moves to the top of the list right away.
+- Favorites are distinguished by item type, as well as data value and enchantments (a Mending book and an Efficiency book are different trades). Favorites registered before 0.8.0 were judged by type only, so remove and re-add any you want to distinguish.
+- Pressing the `villagerTradeFavorites` key (unbound by default) performs all favorite trades at once.
 
 ---
 
-## 自動化（TweakerMore）
+## Automation (TweakerMore)
 
-設定画面の「機能」→ カテゴリ「自動化」にあります。**どれも初期状態はオフ**です。
+Found under "Features" → the "Automation" category in the settings screen. **All of them are off by default.**
 
-| 機能 | 動き |
+| Feature | Behaviour |
 |---|---|
-| **自動取引**（`autoVillagerTradeFavorites`） | 村人を開くと、お気に入りの取引をできるだけ行って、すぐ閉じます。取引画面は表示されません。 |
-| **コンテナ自動整理**（`autoCleanContainer`） | チェストなどを開くと、中身をすべて捨てて閉じます。 |
-| **コンテナ自動補充**（`autoFillContainer`） | チェストなどを開くと、インベントリで一番多くのスロットを占めるアイテムを詰めて閉じます。 |
-| **コンテナに同じアイテムを戻す**（`autoPutBackExistedItem`） | チェストなどを開くと、中にすでにある種類のアイテムを手持ちからすべて戻して閉じます。戻せたスロット数がアクションバーに出ます。 |
+| **Auto Trade** (`autoVillagerTradeFavorites`) | When you open a villager, it performs your favorite trades as much as possible and closes right away. The trading screen is not shown. |
+| **Auto Clean Container** (`autoCleanContainer`) | When you open a chest or similar container, it throws away everything inside and closes. |
+| **Auto Fill Container** (`autoFillContainer`) | When you open a chest or similar container, it fills it with the item that takes up the most slots in your inventory, then closes. |
+| **Put Back Existed Items** (`autoPutBackExistedItem`) | When you open a chest or similar container, it puts back into it every item from your hand that is already inside. The number of slots put back is shown in the action bar. |
 
-- エンダーチェストを対象外にする設定（`…IgnoreEnderChest`）があります。
-- それぞれに ON / OFF の切り替えキーを割り当てられます（切り替えるとアクションバーに表示されます）。
-- 処理中の画面は表示されず、一瞬で終わります。
-- 複数オンにしたときは、自動整理 → 自動補充 → 同じアイテムを戻す の順に試し、最初に動いたものだけが実行されます（Java 版と同じ）。
+- There is a setting to exclude ender chests (`…IgnoreEnderChest`).
+- Each one can have its own on/off toggle key (switching it shows the state in the action bar).
+- The screen being processed is not shown; it finishes in an instant.
+- When several are on, they are tried in the order auto clean → auto fill → put back existed items, and only the first one that does something runs (same as the Java Edition).
 
-### 表示の機能（TweakerMore）
+### Display Features (TweakerMore)
 
-| 機能 | 動き |
+| Feature | Behaviour |
 |---|---|
-| **取引の使用回数を表示**（`villagerOfferUsesDisplay`） | 交易の一覧で、各取引の矢印の下に「使った回数/上限」を常に表示します（上限に達した取引は赤）。Java 版はカーソルを合わせたときだけですが、こちらは常に表示します。 |
-| **シュルカーボックスの中身ヒント**（`shulkerBoxItemContentHint`） | シュルカーボックスのアイコンの左下に中身のアイテムを小さく表示します。中身が 1 種類で NBT だけ違うときは「*」、何種類も入っているときは「...」になります。右端には埋まり具合のバー（赤 → 緑）を出します。 |
+| **Show Trade Uses** (`villagerOfferUsesDisplay`) | In the trading list, always shows "uses / limit" under each trade's arrow (red when the limit is reached). The Java Edition only shows this on hover; here it is always shown. |
+| **Shulker Box Content Hint** (`shulkerBoxItemContentHint`) | Shows the contents as a small item at the bottom-left of a shulker box icon. It shows "*" when there is one item type with different NBT, and "..." when there are several types. A fill bar (red → green) is shown at the right edge. |
 
-- 中身ヒントの大きさは `shulkerBoxItemContentHintScale`（%、初期値 50）で変えられます。
-- 何種類も入った箱にもバーを出すには `shulkerBoxItemContentHintShowBarOnMixed` をオンにします。
-- `shulkerBoxItemContentHintCustomNamesOverrideItem` をオンにすると、金床で箱の名前をアイテム ID（例: `redstone_block`）にしたとき、そのアイテムをヒントに表示します。
+- The hint size can be changed with `shulkerBoxItemContentHintScale` (%, default 50).
+- Turn on `shulkerBoxItemContentHintShowBarOnMixed` to show the bar on boxes with several item types too.
+- Turn on `shulkerBoxItemContentHintCustomNamesOverrideItem` to show, as the hint, the item named by renaming the box on an anvil to an item ID (for example `redstone_block`).
 
 ---
 
-## AmaTweaks の機能
+## AmaTweaks Features
 
-[pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks) の機能を移植したものです。設定画面の「機能」→ カテゴリ「AmaTweaks」にあります。**どれも初期状態はオフ**で、それぞれに ON / OFF の切り替えキーを割り当てられます。
+These port features from [pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks). They are under "Features" → the "AmaTweaks" category in the settings screen. **All of them are off by default**, and each one can have its own on/off toggle key.
 
-### コンテナから自動補充（`tweakAutoRestockInventory`、旧 `tweakAutoRestockHotbar`）
+### Auto Restock from Containers (`tweakAutoRestockInventory`, formerly `tweakAutoRestockHotbar`)
 
-チェスト・樽・シュルカーボックスを右クリックすると、**画面を開かずに**、リストにあるアイテムを手持ちのスタックへ満タンまで補充します。
+Right-clicking a chest, barrel, or shulker box restocks the listed items into your hand stacks to full **without opening the screen**.
 
-- 補充するのは、**すでに手持ちにあって満タンでないスタック**だけです。
-- ロケット花火は**飛翔時間（レベル）も同じもの**だけを補充します。
-- 初期リスト：ロケット花火・金のニンジン・経験値ボトル（設定画面で編集できます）。
-- 補充するものがないときは、いつもどおりコンテナが開きます。
-- **Alt を押しながら右クリック**すると、補充せずに普通に開きます。
-- 「シュルカーボックスのときだけ補充」をオンにすると、チェストや樽では補充しません。
-- サーバーでも動きます。
+- Only stacks that are **already in your hand and not full** are restocked.
+- Firework rockets are only restocked when the **flight duration (level) also matches**.
+- Default list: firework rockets, golden carrots, bottles of enchanting (editable in the settings screen).
+- When there is nothing to restock, the container opens as usual.
+- **Alt + right-click** opens it normally without restocking.
+- Turn on "only restock from shulker boxes" to skip chests and barrels.
+- Works on servers too.
 
-### 名前タグ
+### Name Tags
 
-| 機能 | 動き |
+| Feature | Behaviour |
 |---|---|
-| **チームの色をなくす**（`tweakMonoTeamColor`） | プレイヤーの名前タグから色コードを外し、白一色で表示します。統合版にはチームの色がないため、サーバーが名前に付けた色を外します。 |
-| **自分の名前タグを表示**（`tweakShowOwnNameTag`、統合版独自） | 三人称視点のとき、自分の頭の上にも名前タグを表示します。 |
+| **Remove Team Colors** (`tweakMonoTeamColor`) | Removes color codes from player name tags, showing them all in white. Bedrock has no team colors, so this removes colors a server put on names. |
+| **Show Own Name Tag** (`tweakShowOwnNameTag`, Bedrock-only) | Shows your own name tag above your head in third-person view. |
 
-- 自分の名前タグは、ゲームが名前タグを付ける相手を選ぶときの「自分なら飛ばす」判定を、三人称視点の間だけ無効にして表示しています。一人称に戻すかオフにすると元に戻ります。
+- Your own name tag works by disabling, only while in third-person view, the game's "skip yourself" check when it chooses who gets a name tag. Returning to first person, or turning it off, restores the original behaviour.
 
-### その他の機能
+### Other Features
 
-| 機能 | 動き |
+| Feature | Behaviour |
 |---|---|
-| **自動で食べる**（`tweakAutoEat`） | 満腹度がしきい値以下になると、インベントリの食べ物を自動で食べます。ホットバーになければ、指定したスロットへ入れ替えてから食べます。 |
-| **ロケット花火で自動滑空**（`tweakAutoFireworkGlide`） | エリトラで滑空中に速度が落ちると、飛翔時間が一番長いロケット花火を自動で使います。 |
-| **スコアボードを短く表示**（`tweakCompactScoreboard`） | サイドバーのスコアを `1617683 → 1.6M`、`44112 → 44.1K` のように短く表示します。 |
-| **前進・後退・左・右に進み続ける**（`tweakHold…`） | そのキーを押しっぱなしにします（放置移動などに）。 |
-| **足元のブロックを守る**（`tweakSafeStepProtection`） | 前や横に歩いている間、足元より下のブロックを壊せなくします。 |
-| **ポータルの枠を壊さない**（`tweakPreventBreakingAdjacentPortal`） | ネザーポータルに隣接するブロックを壊せなくします（初期設定では黒曜石は壊せます）。 |
-| **ポータルの側面に置かない**（`tweakPreventPlacementOnPortalSides`） | ネザーポータルの側面にブロックを置けなくします。 |
+| **Auto Eat** (`tweakAutoEat`) | When your hunger falls to the threshold or below, it automatically eats food from your inventory. If there is none in the hotbar, it swaps food into the specified slot first and then eats. |
+| **Auto Firework Glide** (`tweakAutoFireworkGlide`) | While gliding with an elytra, when your speed drops, it automatically uses the firework rocket with the longest flight duration. |
+| **Compact Scoreboard** (`tweakCompactScoreboard`) | Shows sidebar scores in short form, like `1617683 → 1.6M` and `44112 → 44.1K`. |
+| **Hold Forward / Back / Left / Right** (`tweakHold…`) | Holds that key down (for AFK movement and similar). |
+| **Protect Blocks Underfoot** (`tweakSafeStepProtection`) | While walking forward or sideways, prevents breaking blocks below your feet. |
+| **Don't Break Portal Frames** (`tweakPreventBreakingAdjacentPortal`) | Prevents breaking blocks next to a Nether portal (obsidian can still be broken by default). |
+| **Don't Place on Portal Sides** (`tweakPreventPlacementOnPortalSides`) | Prevents placing blocks on the sides of a Nether portal. |
 
 ---
 
-## 設定画面の使い方
+## Using the Settings Screen
 
-[Praxis](https://github.com/rometet/praxis) の設定画面と同じデザインです。
+It has the same design as the [Praxis](https://github.com/rometet/praxis) settings screen.
 
-### 画面の構成
+### Screen Layout
 
-| 場所 | 内容 |
+| Area | Contents |
 |---|---|
-| 左のサイドバー | **機能** / **キー割当** / **一般設定** / **情報** のページ切り替え。機能ページではカテゴリと「お気に入りのみ」で絞り込めます。 |
-| 機能（カード一覧） | 機能ごとのカード。右下の **ON / OFF** で切り替え、歯車かカードのクリックで詳細、星でお気に入り（先頭に並びます）。 |
-| 機能の詳細 | 大きな ON / OFF ボタン、お気に入り、その機能の細かい設定。 |
-| キー割当 | すべてのホットキーの一覧。重なっているキーはオレンジ色で、相手の名前も表示されます。 |
-| 一般設定 | 名前の表示（日本語 / 日本語 (English) / English）、UI フォント、その他の設定。 |
+| Left sidebar | Switches between the **Features** / **Keybinds** / **General Settings** / **Info** pages. On the Features page you can filter by category and by "favorites only". |
+| Features (card list) | A card for each feature. Toggle it with **ON / OFF** at the bottom-right, open its details with the gear icon or by clicking the card, and star it as a favorite (favorites sort to the top). |
+| Feature details | A large ON / OFF button, favorites, and that feature's detailed settings. |
+| Keybinds | A list of all hotkeys. Overlapping keys are shown in orange, with the other feature's name. |
+| General Settings | Name display (Japanese / Japanese (English) / English), UI font, and other settings. |
 
-### 操作
+### Controls
 
-| 対象 | 操作 |
+| Target | Control |
 |---|---|
-| チェックボックス | クリックで切り替え |
-| スライダー | ドラッグ、またはホイール（Shift で 10 ずつ）。右クリック / Ctrl+クリックで数値を直接入力 |
-| キーの割り当て | クリック → 割り当てたいキーを押す → 全部離すと確定。Esc で取り消し、右クリックで解除 |
-| 初期化 | 変更した項目の右に出るボタンで、初期値に戻す |
-| 検索 | 文字を打つと検索欄に入ります。`modified` と打つと変更した項目だけを表示 |
+| Checkbox | Click to toggle |
+| Slider | Drag, or use the wheel (Shift: steps of 10). Right-click / Ctrl+click to enter a number directly |
+| Keybind | Click → press the key you want → release all keys to confirm. Esc cancels, right-click clears |
+| Reset | The button that appears to the right of a changed item restores its default value |
+| Search | Typing goes into the search box. Typing `modified` shows only changed items |
 
-### UI フォント
+### UI Fonts
 
-「一般設定」で、Praxis と同じ 3 種類から選べます。
+Choose from the same 3 fonts as Praxis under "General Settings".
 
-- **Noto Sans JP + Inter**（初期設定・読みやすい）
+- **Noto Sans JP + Inter** (default, easy to read)
 - **IBM Plex Sans**
-- **Corporate Logo**（太めのデザイン）
+- **Corporate Logo** (a bolder design)
 
 ---
 
-## 保存されるファイル
+## Saved Files
 
-すべて `mods/ItemScroller/config/` に保存されます。
+Everything is saved under `mods/ItemScroller/config/`.
 
-| ファイル | 内容 |
+| File | Contents |
 |---|---|
-| `itemscroller.json` | すべての設定（Java 版と同じ区分けで保存） |
-| `recipes_<ワールド名>.json` | 登録したレシピ（全ワールド共通にすると `recipes.json`） |
-| `villager_data_<ワールド名>.json` | 村人ごとのお気に入りと全体お気に入り |
-| `ui_favorites.txt` | 設定画面でお気に入りにした機能 |
-| `ui_settings.txt` | 名前の表示とフォントの選択 |
+| `itemscroller.json` | All settings (saved with the same grouping as the Java Edition) |
+| `recipes_<world name>.json` | Registered recipes (becomes `recipes.json` when shared across all worlds) |
+| `villager_data_<world name>.json` | Per-villager favorites and global favorites |
+| `ui_favorites.txt` | Features favorited in the settings screen |
+| `ui_settings.txt` | Name display and font choices |
 
-> ModMenu を入れていれば、そこからも `itemscroller.json` を編集できます。
-
----
-
-## Java 版との違い
-
-Bedrock の仕組みに合わせて、次の点が Java 版と異なります。
-
-- **お気に入りの保存方法**：Java 版は取引の番号で覚えますが、並べ替えると番号が変わるため、アイテムの種類で覚えます。
-- **お気に入りの位置**：Bedrock の取引一覧は段階ごとに分かれているため、お気に入りは最初の段階の先頭に移します（まだ解放されていない段階の取引は元の位置のまま）。
-- **自動処理の画面**：Java 版は同じ tick の中で画面を閉じますが、Bedrock では裏で一瞬画面が開きます（表示はされません）。その間、キャラクターがほんの少し止まることがあります。
-- **ロケット花火の自動使用の速度判定**：Java 版はしきい値の扱いに不具合があるため、本来の意図どおり `autoGlideSpeedThreshold`（ブロック/秒）で判定しています。
-- **ポータルの向き**：Bedrock ではポータルの向きを周りのブロックの並びから判断しています。
-- **効果のない項目**：`villagerTradeListRememberScrollPosition`・`clientCraftingFixOn1.12`・`useRecipeCaching`・`massCraftInhibitMidUpdates`・`enableScrollingStacksFallback` は、互換のため設定には残していますが、Bedrock では効果がありません。
-- **キー設定の詳細**：malilib のキー詳細設定（押したとき / 他のキーを許すか など）は Java 版の既定値に固定しています。
+> If ModMenu is installed, you can also edit `itemscroller.json` from there.
 
 ---
 
-## 困ったとき
+## Differences from the Java Edition
 
-| 症状 | 確認すること |
+These points differ from the Java Edition, to fit how Bedrock works.
+
+- **How favorites are saved**: the Java Edition remembers trades by their number, but the number changes when the list is reordered, so this mod remembers them by item type.
+- **Where favorites go**: Bedrock's trading list is split by stage, so favorites move to the top of the first stage (trades in stages that are not unlocked yet stay in their original place).
+- **Screens during automation**: the Java Edition closes the screen within the same tick, but on Bedrock the screen opens briefly behind the scenes (it is not shown). Your character may pause very briefly while this happens.
+- **Speed check for auto firework use**: the Java Edition has a bug in how it handles the threshold, so this mod judges it as originally intended, with `autoGlideSpeedThreshold` (blocks/second).
+- **Portal orientation**: on Bedrock, a portal's orientation is judged from the arrangement of the blocks around it.
+- **Settings with no effect**: `villagerTradeListRememberScrollPosition`, `clientCraftingFixOn1.12`, `useRecipeCaching`, `massCraftInhibitMidUpdates`, and `enableScrollingStacksFallback` remain in the settings for compatibility, but have no effect on Bedrock.
+- **Keybind details**: malilib's keybind detail settings (on press / allow other keys, and similar) are fixed to the Java Edition's defaults.
+
+---
+
+## Troubleshooting
+
+| Symptom | What to check |
 |---|---|
-| 設定画面が開かない | 何も画面を開いていない状態で I + C を押してください。ほかの Mod と同じキーになっていないか、「キー割当」で確認してください。 |
-| 大量クラフトが途中で止まる | C キーがほかのソフトに取られていないか確認してください。キーを変えるか、Ctrl + Alt を押し続けてください。 |
-| 自動補充されない | 補充したいアイテムを、満タンでない状態で手持ちに持っているか確認してください。「シュルカーボックスのときだけ補充」がオンになっていないかも確認してください。 |
-| 動作がおかしい | `logs/latest.log` に `[ItemScroller]` で始まる記録が残ります。不具合を報告するときに添えてください。 |
+| The settings screen does not open | Press I + C with no screen open. Check "Keybinds" to see whether another mod uses the same key. |
+| Mass crafting stops partway | Check whether the C key is taken by another program. Change the key, or keep holding Ctrl + Alt. |
+| Items are not restocked | Check that you are holding the item you want to restock in a stack that is not full. Also check whether "only restock from shulker boxes" is on. |
+| Something behaves oddly | `logs/latest.log` contains entries starting with `[ItemScroller]`. Attach them when reporting a bug. |
 
 ---
 
-## ビルド方法
+## Building
 
-必要なもの：[xmake](https://xmake.io/)、LLVM（`clang-cl`）、Visual Studio 2022 Build Tools（MSVC）
+Requirements: [xmake](https://xmake.io/), LLVM (`clang-cl`), Visual Studio 2022 Build Tools (MSVC)
 
 ```powershell
 xmake f -a x64 -m release -p windows --target_type=client -y
 xmake -y
 ```
 
-`bin/ItemScroller/` に `ItemScroller.dll`・`manifest.json`・`modmenu.json` と `fonts/` が出力されます。
+`ItemScroller.dll`, `manifest.json`, `modmenu.json`, and `fonts/` are output to `bin/ItemScroller/`.
 
 ---
 
-## クレジットとライセンス
+## Credits and License
 
-### 元にした Mod
+### Mods This Is Based On
 
-| Mod | 作者 | 移植した内容 |
+| Mod | Author | What was ported |
 |---|---|---|
-| [Item Scroller](https://github.com/maruohon/itemscroller) | masa | アイテム移動・クラフト・村人取引・設定項目 |
-| [TweakerMore](https://github.com/Fallen-Breath/tweakermore) | Fallen-Breath | 自動取引・コンテナ自動整理・自動補充・同じアイテムを戻す・取引の使用回数・シュルカーボックスの中身ヒント |
-| [AmaTweaks](https://github.com/pugur523/ama-tweaks) | pugur523（MIT License） | 自動補充・自動で食べる・自動滑空・チームの色をなくす ほか |
+| [Item Scroller](https://github.com/maruohon/itemscroller) | masa | Item moving, crafting, villager trading, settings |
+| [TweakerMore](https://github.com/Fallen-Breath/tweakermore) | Fallen-Breath | Auto trade, auto clean/fill container, put back existed items, trade use display, shulker box content hint |
+| [AmaTweaks](https://github.com/pugur523/ama-tweaks) | pugur523 (MIT License) | Auto restock, auto eat, auto glide, remove team colors, and more |
 
-### 参考にしたもの
+### References
 
-- [Praxis](https://github.com/rometet/praxis)：設定画面のデザインとマウスカーソルの扱い
-- [LHolo](https://github.com/rometet/LHolo)：画面を開かずにコンテナからアイテムを取る仕組み（コードは使わず、仕組みを参考に独自に実装）
-- [Lamium](https://github.com/amatouhake/lamium)：「使う」ボタンの入力を再現する方法、実行時テクスチャの読み込み
+- [Praxis](https://github.com/rometet/praxis): settings screen design and mouse cursor handling
+- [LHolo](https://github.com/rometet/LHolo): the mechanism for taking items from a container without opening the screen (the code was not used; the mechanism was reimplemented independently)
+- [Lamium](https://github.com/amatouhake/lamium): how to reproduce input for the "Use" button, and loading textures at runtime
 
-### 同梱フォント
+### Bundled Fonts
 
-`fonts/` に、いずれも **SIL Open Font License 1.1** のフォントとライセンス文を同梱しています。
+`fonts/` bundles these fonts and their license texts, all under the **SIL Open Font License 1.1**.
 
-- Corporate Logo ver3（LOGOTYPE.JP / 源ノ角ゴシック）
-- Noto Sans JP（Google）
-- Inter（Rasmus Andersson）
-- IBM Plex Sans（IBM）
+- Corporate Logo ver3 (LOGOTYPE.JP / Source Han Sans)
+- Noto Sans JP (Google)
+- Inter (Rasmus Andersson)
+- IBM Plex Sans (IBM)
 
 ---
 
 ## Contributors
 
-- liNoyn — Bedrock 移植・メンテナンス
+- liNoyn — Bedrock port and maintenance
