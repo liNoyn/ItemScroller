@@ -30,7 +30,7 @@ Move items quickly with the mouse wheel or by dragging, mass-craft with register
 11. [Differences from the Java Edition](#differences-from-the-java-edition)
 12. [Troubleshooting](#troubleshooting)
 13. [Building](#building)
-14. [Credits and License](#credits-and-license)
+14. [Acknowledgements](#acknowledgements)
 
 ---
 
@@ -341,7 +341,7 @@ xmake -y
 
 ---
 
-## Credits and License
+## Acknowledgements
 
 ### Mods This Is Based On
 
