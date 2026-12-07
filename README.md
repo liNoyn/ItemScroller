@@ -30,7 +30,7 @@ Move items quickly with the mouse wheel or by dragging, mass-craft with register
 11. [Differences from the Java Edition](#differences-from-the-java-edition)
 12. [Troubleshooting](#troubleshooting)
 13. [Building](#building)
-14. [Acknowledgements](#acknowledgements)
+14. [Acknowledgments](#acknowledgments)
 
 ---
 
@@ -341,30 +341,17 @@ xmake -y
 
 ---
 
-## Acknowledgements
+## Acknowledgments
 
-### Mods This Is Based On
-
-| Mod | Author | What was ported |
-|---|---|---|
-| [Item Scroller](https://github.com/maruohon/itemscroller) | masa | Item moving, crafting, villager trading, settings |
-| [TweakerMore](https://github.com/Fallen-Breath/tweakermore) | Fallen-Breath | Auto trade, auto clean/fill container, put back existed items, trade use display, shulker box content hint |
-| [AmaTweaks](https://github.com/pugur523/ama-tweaks) | pugur523 (MIT License) | Auto restock, auto eat, auto glide, remove team colors, and more |
-
-### References
-
-- [Praxis](https://github.com/rometet/praxis): settings screen design and mouse cursor handling
-- [LHolo](https://github.com/rometet/LHolo): the mechanism for taking items from a container without opening the screen (the code was not used; the mechanism was reimplemented independently)
-- [Lamium](https://github.com/amatouhake/lamium): how to reproduce input for the "Use" button, and loading textures at runtime
-
-### Bundled Fonts
-
-`fonts/` bundles these fonts and their license texts, all under the **SIL Open Font License 1.1**.
-
-- Corporate Logo ver3 (LOGOTYPE.JP / Source Han Sans)
-- Noto Sans JP (Google)
-- Inter (Rasmus Andersson)
-- IBM Plex Sans (IBM)
+- [LeviLamina](https://github.com/LiteLDev/LeviLamina) by LiteLDev: the mod loader and the game headers ItemScroller is built on.
+- [Item Scroller](https://github.com/maruohon/itemscroller) by masa: the Java Edition mod this ports — item moving, crafting, villager trading, and the settings themselves.
+- [TweakerMore](https://github.com/Fallen-Breath/tweakermore) by Fallen-Breath (LGPL-3.0): auto trade, auto clean/fill container, put back existed items, trade use display, and the shulker box content hint.
+- [AmaTweaks](https://github.com/pugur523/ama-tweaks) by pugur523 (MIT): auto restock, auto eat, auto glide, removing team colors, and the other features in the AmaTweaks category.
+- [Praxis](https://github.com/rometet/praxis) by rometet (GPL-3.0): the settings screen design — its companion GuiBridge, Dear ImGui's StyleColorsDark palette and 18 px metrics (`src/Overlay.cpp`), and the cursor handling in `src/Suppress.cpp`, which follows its StandaloneGuiHost.
+- [LHolo](https://github.com/rometet/LHolo) by rometet (GPL-3.0): the client-only material grab behind auto restock without opening a container (`src/SilentRestock.cpp`, written anew here), and the render context that draws nothing while a screen is hidden (`src/Suppress.cpp`).
+- [Lamium](https://github.com/amatouhake/lamium) by amatouhake: how the "Use" button input is reproduced, and loading textures at runtime — strings are rasterized with GDI and uploaded as runtime textures the way Lamium uploads its images (`src/Overlay.cpp`).
+- [ModMenu](https://github.com/liNoyn/ModMenu) (MIT): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
+- The bundled fonts in `fonts/`, all under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`): Corporate Logo ver3 (LOGOTYPE.JP / Source Han Sans), Noto Sans JP (Google), Inter (Rasmus Andersson), and IBM Plex Sans (IBM).
 
 ---
 

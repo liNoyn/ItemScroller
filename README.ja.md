@@ -343,28 +343,15 @@ xmake -y
 
 ## 謝辞
 
-### 元にした Mod
-
-| Mod | 作者 | 移植した内容 |
-|---|---|---|
-| [Item Scroller](https://github.com/maruohon/itemscroller) | masa | アイテム移動・クラフト・村人取引・設定項目 |
-| [TweakerMore](https://github.com/Fallen-Breath/tweakermore) | Fallen-Breath | 自動取引・コンテナ自動整理・自動補充・同じアイテムを戻す・取引の使用回数・シュルカーボックスの中身ヒント |
-| [AmaTweaks](https://github.com/pugur523/ama-tweaks) | pugur523（MIT License） | 自動補充・自動で食べる・自動滑空・チームの色をなくす ほか |
-
-### 参考にしたもの
-
-- [Praxis](https://github.com/rometet/praxis)：設定画面のデザインとマウスカーソルの扱い
-- [LHolo](https://github.com/rometet/LHolo)：画面を開かずにコンテナからアイテムを取る仕組み（コードは使わず、仕組みを参考に独自に実装）
-- [Lamium](https://github.com/amatouhake/lamium)：「使う」ボタンの入力を再現する方法、実行時テクスチャの読み込み
-
-### 同梱フォント
-
-`fonts/` に、いずれも **SIL Open Font License 1.1** のフォントとライセンス文を同梱しています。
-
-- Corporate Logo ver3（LOGOTYPE.JP / 源ノ角ゴシック）
-- Noto Sans JP（Google）
-- Inter（Rasmus Andersson）
-- IBM Plex Sans（IBM）
+- [LeviLamina](https://github.com/LiteLDev/LeviLamina) by LiteLDev：本 Mod の基盤となる Mod ローダーとゲームヘッダー。
+- [Item Scroller](https://github.com/maruohon/itemscroller) by masa：移植元の Java 版 Mod。アイテム移動・クラフト・村人取引・設定項目。
+- [TweakerMore](https://github.com/Fallen-Breath/tweakermore) by Fallen-Breath（LGPL-3.0）：自動取引・コンテナ自動整理・自動補充・同じアイテムを戻す・取引の使用回数表示・シュルカーボックスの中身ヒント。
+- [AmaTweaks](https://github.com/pugur523/ama-tweaks) by pugur523（MIT）：自動補充・自動で食べる・自動滑空・チームの色をなくす、ほか AmaTweaks カテゴリの機能。
+- [Praxis](https://github.com/rometet/praxis) by rometet（GPL-3.0）：設定画面の設計。GuiBridge、Dear ImGui の StyleColorsDark パレットと 18 px の寸法（`src/Overlay.cpp`）、StandaloneGuiHost に倣ったカーソルの扱い（`src/Suppress.cpp`）。
+- [LHolo](https://github.com/rometet/LHolo) by rometet（GPL-3.0）：画面を開かずにコンテナからアイテムを取る仕組み。自動補充の裏側となるクライアント専用の取得処理（`src/SilentRestock.cpp`、独自に実装）と、画面を隠す間の描画しないレンダーコンテキスト（`src/Suppress.cpp`）。
+- [Lamium](https://github.com/amatouhake/lamium) by amatouhake：「使う」ボタンの入力を再現する方法と、実行時テクスチャの読み込み。文字列を GDI でラスタライズし、Lamium の画像と同様に実行時テクスチャとしてアップロードする（`src/Overlay.cpp`）。
+- [ModMenu](https://github.com/liNoyn/ModMenu)（MIT）：`modmenu.json` を同梱し、ModMenu からゲーム内で `itemscroller.json` を編集できる。
+- `fonts/` に同梱するフォント。いずれも **SIL Open Font License 1.1**（`assets/fonts/THIRD_PARTY_FONTS.md` を参照）：Corporate Logo ver3（LOGOTYPE.JP / 源ノ角ゴシック）、Noto Sans JP（Google）、Inter（Rasmus Andersson）、IBM Plex Sans（IBM）。
 
 ---
 
