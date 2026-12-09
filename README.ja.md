@@ -2,18 +2,16 @@
   <a href="README.md">English</a>
 </p>
 
-<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
-
 # Item Scroller for LeviLamina
 
-作者: **Noyn**
+**Version 0.8.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+
+<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
 masa 氏の Java 版 MOD **Item Scroller** を、Minecraft 統合版 (Bedrock Edition) の LeviLamina クライアント向けに移植したものです。
 **TweakerMore**（Fallen-Breath 氏）と **AmaTweaks**（pugur523 氏）の一部の機能も加えています。
 
 マウスホイールやドラッグでアイテムをすばやく移動したり、登録したレシピで大量クラフトしたり、村人との取引やチェストの補充を自動化したりできます。
-
----
 
 ## 目次
 
@@ -29,10 +27,8 @@ masa 氏の Java 版 MOD **Item Scroller** を、Minecraft 統合版 (Bedrock Ed
 10. [保存されるファイル](#保存されるファイル)
 11. [Java 版との違い](#java-版との違い)
 12. [困ったとき](#困ったとき)
-13. [ビルド方法](#ビルド方法)
+13. [ビルド](#ビルド)
 14. [謝辞](#謝辞)
-
----
 
 ## 動作環境
 
@@ -43,8 +39,6 @@ masa 氏の Java 版 MOD **Item Scroller** を、Minecraft 統合版 (Bedrock Ed
 | 遊び方 | シングルプレイ・サーバーどちらでも動きます |
 
 > アイテムの移動は、ゲーム自身の操作（クリックや Shift+クリックと同じ処理）を使って行います。インベントリをサーバー側で管理しているサーバーでも動作します。
-
----
 
 ## インストール
 
@@ -66,8 +60,6 @@ mods/
 
 > ゲームを起動したまま DLL を上書きすることはできません。更新するときはゲームを閉じてから入れ替えてください。
 
----
-
 ## はじめに：設定画面を開く
 
 ゲーム中（画面を何も開いていないとき）に **I + C** を押すと設定画面が開きます。**Esc** で閉じます。
@@ -76,8 +68,6 @@ mods/
 - 文字を打つとそのまま検索できます（日本語名・英語名のどちらでも見つかります）。
 
 詳しくは [設定画面の使い方](#設定画面の使い方) を見てください。
-
----
 
 ## アイテムの移動
 
@@ -106,8 +96,6 @@ mods/
 | **Shift + Q + 右ドラッグ** | 1 個だけ残して捨てる |
 | **W / S + クリック** | インベントリの上の段 / 下の段へ移す（Shift でスタック、Alt で同じアイテム） |
 | **Ctrl + Shift + Q** | カーソル下と同じアイテムを全部捨てる |
-
----
 
 ## クラフト
 
@@ -166,8 +154,6 @@ mods/
 - 1 つのパケットに操作を詰め込みすぎるとサーバーから切断されるため、最大値は切断されない範囲（1.26.60 で確認）にしてあります。
 - Ctrl+Alt+C の **C を押し続けても反応しない**ときは、ほかのソフトがこのショートカットを使っている可能性があります。その場合でも、C を押して始めたあと **Ctrl と Alt を押している間**は続きます。気になる場合はキーを変えてください。
 
----
-
 ## 村人との取引
 
 | 操作 | 動き |
@@ -182,8 +168,6 @@ mods/
 - お気に入りに登録した取引は、すぐに一覧の一番上へ移動します。
 - お気に入りはアイテムの種類に加えてデータ値とエンチャントも見て区別します（修繕の本と効率強化の本は別の取引）。0.8.0 以前に登録したお気に入りは種類だけで判定されるので、区別したいものは一度外して付け直してください。
 - `villagerTradeFavorites` のキー（初期状態は未設定）を押すと、お気に入りの取引をまとめて行います。
-
----
 
 ## 自動化（TweakerMore）
 
@@ -211,8 +195,6 @@ mods/
 - 中身ヒントの大きさは `shulkerBoxItemContentHintScale`（%、初期値 50）で変えられます。
 - 何種類も入った箱にもバーを出すには `shulkerBoxItemContentHintShowBarOnMixed` をオンにします。
 - `shulkerBoxItemContentHintCustomNamesOverrideItem` をオンにすると、金床で箱の名前をアイテム ID（例: `redstone_block`）にしたとき、そのアイテムをヒントに表示します。
-
----
 
 ## AmaTweaks の機能
 
@@ -251,8 +233,6 @@ mods/
 | **ポータルの枠を壊さない**（`tweakPreventBreakingAdjacentPortal`） | ネザーポータルに隣接するブロックを壊せなくします（初期設定では黒曜石は壊せます）。 |
 | **ポータルの側面に置かない**（`tweakPreventPlacementOnPortalSides`） | ネザーポータルの側面にブロックを置けなくします。 |
 
----
-
 ## 設定画面の使い方
 
 [Praxis](https://github.com/rometet/praxis) の設定画面と同じデザインです。
@@ -285,8 +265,6 @@ mods/
 - **IBM Plex Sans**
 - **Corporate Logo**（太めのデザイン）
 
----
-
 ## 保存されるファイル
 
 すべて `mods/ItemScroller/config/` に保存されます。
@@ -301,8 +279,6 @@ mods/
 
 > ModMenu を入れていれば、そこからも `itemscroller.json` を編集できます。
 
----
-
 ## Java 版との違い
 
 Bedrock の仕組みに合わせて、次の点が Java 版と異なります。
@@ -315,8 +291,6 @@ Bedrock の仕組みに合わせて、次の点が Java 版と異なります。
 - **効果のない項目**：`villagerTradeListRememberScrollPosition`・`clientCraftingFixOn1.12`・`useRecipeCaching`・`massCraftInhibitMidUpdates`・`enableScrollingStacksFallback` は、互換のため設定には残していますが、Bedrock では効果がありません。
 - **キー設定の詳細**：malilib のキー詳細設定（押したとき / 他のキーを許すか など）は Java 版の既定値に固定しています。
 
----
-
 ## 困ったとき
 
 | 症状 | 確認すること |
@@ -326,9 +300,7 @@ Bedrock の仕組みに合わせて、次の点が Java 版と異なります。
 | 自動補充されない | 補充したいアイテムを、満タンでない状態で手持ちに持っているか確認してください。「シュルカーボックスのときだけ補充」がオンになっていないかも確認してください。 |
 | 動作がおかしい | `logs/latest.log` に `[ItemScroller]` で始まる記録が残ります。不具合を報告するときに添えてください。 |
 
----
-
-## ビルド方法
+## ビルド
 
 必要なもの：[xmake](https://xmake.io/)、LLVM（`clang-cl`）、Visual Studio 2022 Build Tools（MSVC）
 
@@ -338,8 +310,6 @@ xmake -y
 ```
 
 `bin/ItemScroller/` に `ItemScroller.dll`・`manifest.json`・`modmenu.json` と `fonts/` が出力されます。
-
----
 
 ## 謝辞
 
@@ -352,8 +322,6 @@ xmake -y
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake：「使う」ボタンの入力を再現する方法と、実行時テクスチャの読み込み。文字列を GDI でラスタライズし、Lamium の画像と同様に実行時テクスチャとしてアップロードする（`src/Overlay.cpp`）。
 - [ModMenu](https://github.com/liNoyn/ModMenu)（MIT）：`modmenu.json` を同梱し、ModMenu からゲーム内で `itemscroller.json` を編集できる。
 - `fonts/` に同梱するフォント。いずれも **SIL Open Font License 1.1**（`assets/fonts/THIRD_PARTY_FONTS.md` を参照）：Corporate Logo ver3（LOGOTYPE.JP / 源ノ角ゴシック）、Noto Sans JP（Google）、Inter（Rasmus Andersson）、IBM Plex Sans（IBM）。
-
----
 
 ## Contributors
 

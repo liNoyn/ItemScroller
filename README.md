@@ -2,18 +2,16 @@
   <a href="README.ja.md">日本語</a>
 </p>
 
-<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
-
 # Item Scroller for LeviLamina
 
-Author: **Noyn**
+**Version 0.8.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+
+<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
 An unofficial port of masa's Java mod **Item Scroller** for the LeviLamina client on Minecraft **Bedrock Edition**.
 It also adds features from **TweakerMore** (by Fallen-Breath) and **AmaTweaks** (by pugur523).
 
 Move items quickly with the mouse wheel or by dragging, mass-craft with registered recipes, and automate trading with villagers and restocking from chests.
-
----
 
 ## Table of Contents
 
@@ -32,8 +30,6 @@ Move items quickly with the mouse wheel or by dragging, mass-craft with register
 13. [Building](#building)
 14. [Acknowledgments](#acknowledgments)
 
----
-
 ## Requirements
 
 | Item | Supported Version |
@@ -43,8 +39,6 @@ Move items quickly with the mouse wheel or by dragging, mass-craft with register
 | Play style | Works in both singleplayer and on servers |
 
 > Moving items uses the game's own actions (the same operations as clicking and Shift+clicking). It also works on servers that manage inventories server-side.
-
----
 
 ## Installation
 
@@ -66,8 +60,6 @@ mods/
 
 > You cannot overwrite the DLL while the game is running. Close the game before replacing it when updating.
 
----
-
 ## Getting Started: Opening the Settings Screen
 
 While playing (with no screen open), press **I + C** to open the settings screen. Press **Esc** to close it.
@@ -76,8 +68,6 @@ While playing (with no screen open), press **I + C** to open the settings screen
 - Typing searches as you type (matches both Japanese and English names).
 
 See [Using the Settings Screen](#using-the-settings-screen) for details.
-
----
 
 ## Moving Items
 
@@ -106,8 +96,6 @@ Use these on inventory, chest, and other container screens. All keys can be chan
 | **Shift + Q + right-drag** | Throw away everything except one item |
 | **W / S + click** | Move to the upper / lower row of the inventory (Shift: a stack, Alt: the same item) |
 | **Ctrl + Shift + Q** | Throw away all of the same item as the one under the cursor |
-
----
 
 ## Crafting
 
@@ -166,8 +154,6 @@ The recipe list appears to the left of the container. You can remember up to **1
 - Packing too many operations into one packet disconnects you from the server, so the maximum values are set within the range that does not disconnect (verified on 1.26.60).
 - If holding **C** in Ctrl+Alt+C **does nothing**, another program may be using that shortcut. Even then, once you start by pressing C, it keeps going **while Ctrl and Alt are held**. Change the key if it bothers you.
 
----
-
 ## Trading with Villagers
 
 | Action | Behaviour |
@@ -182,8 +168,6 @@ The recipe list appears to the left of the container. You can remember up to **1
 - A trade added to favorites moves to the top of the list right away.
 - Favorites are distinguished by item type, as well as data value and enchantments (a Mending book and an Efficiency book are different trades). Favorites registered before 0.8.0 were judged by type only, so remove and re-add any you want to distinguish.
 - Pressing the `villagerTradeFavorites` key (unbound by default) performs all favorite trades at once.
-
----
 
 ## Automation (TweakerMore)
 
@@ -211,8 +195,6 @@ Found under "Features" → the "Automation" category in the settings screen. **A
 - The hint size can be changed with `shulkerBoxItemContentHintScale` (%, default 50).
 - Turn on `shulkerBoxItemContentHintShowBarOnMixed` to show the bar on boxes with several item types too.
 - Turn on `shulkerBoxItemContentHintCustomNamesOverrideItem` to show, as the hint, the item named by renaming the box on an anvil to an item ID (for example `redstone_block`).
-
----
 
 ## AmaTweaks Features
 
@@ -251,8 +233,6 @@ Right-clicking a chest, barrel, or shulker box restocks the listed items into yo
 | **Don't Break Portal Frames** (`tweakPreventBreakingAdjacentPortal`) | Prevents breaking blocks next to a Nether portal (obsidian can still be broken by default). |
 | **Don't Place on Portal Sides** (`tweakPreventPlacementOnPortalSides`) | Prevents placing blocks on the sides of a Nether portal. |
 
----
-
 ## Using the Settings Screen
 
 It has the same design as the [Praxis](https://github.com/rometet/praxis) settings screen.
@@ -285,8 +265,6 @@ Choose from the same 3 fonts as Praxis under "General Settings".
 - **IBM Plex Sans**
 - **Corporate Logo** (a bolder design)
 
----
-
 ## Saved Files
 
 Everything is saved under `mods/ItemScroller/config/`.
@@ -301,8 +279,6 @@ Everything is saved under `mods/ItemScroller/config/`.
 
 > If ModMenu is installed, you can also edit `itemscroller.json` from there.
 
----
-
 ## Differences from the Java Edition
 
 These points differ from the Java Edition, to fit how Bedrock works.
@@ -315,8 +291,6 @@ These points differ from the Java Edition, to fit how Bedrock works.
 - **Settings with no effect**: `villagerTradeListRememberScrollPosition`, `clientCraftingFixOn1.12`, `useRecipeCaching`, `massCraftInhibitMidUpdates`, and `enableScrollingStacksFallback` remain in the settings for compatibility, but have no effect on Bedrock.
 - **Keybind details**: malilib's keybind detail settings (on press / allow other keys, and similar) are fixed to the Java Edition's defaults.
 
----
-
 ## Troubleshooting
 
 | Symptom | What to check |
@@ -325,8 +299,6 @@ These points differ from the Java Edition, to fit how Bedrock works.
 | Mass crafting stops partway | Check whether the C key is taken by another program. Change the key, or keep holding Ctrl + Alt. |
 | Items are not restocked | Check that you are holding the item you want to restock in a stack that is not full. Also check whether "only restock from shulker boxes" is on. |
 | Something behaves oddly | `logs/latest.log` contains entries starting with `[ItemScroller]`. Attach them when reporting a bug. |
-
----
 
 ## Building
 
@@ -339,8 +311,6 @@ xmake -y
 
 `ItemScroller.dll`, `manifest.json`, `modmenu.json`, and `fonts/` are output to `bin/ItemScroller/`.
 
----
-
 ## Acknowledgments
 
 - [LeviLamina](https://github.com/LiteLDev/LeviLamina) by LiteLDev: the mod loader and the game headers ItemScroller is built on.
@@ -352,8 +322,6 @@ xmake -y
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake: how the "Use" button input is reproduced, and loading textures at runtime — strings are rasterized with GDI and uploaded as runtime textures the way Lamium uploads its images (`src/Overlay.cpp`).
 - [ModMenu](https://github.com/liNoyn/ModMenu) (MIT): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
 - The bundled fonts in `fonts/`, all under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`): Corporate Logo ver3 (LOGOTYPE.JP / Source Han Sans), Noto Sans JP (Google), Inter (Rasmus Andersson), and IBM Plex Sans (IBM).
-
----
 
 ## Contributors
 
