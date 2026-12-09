@@ -2,14 +2,14 @@
   <a href="README.ja.md">日本語</a>
 </p>
 
-<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for Bedrock"></p>
+<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
-# Item Scroller for Bedrock
+# Item Scroller for LeviLamina
 
 Author: **Noyn**
 
-A LeviLamina client mod for Minecraft **Bedrock Edition**.
-It ports the useful Java Edition mod **Item Scroller** (by masa), and adds some features from **TweakerMore** (by Fallen-Breath) and **AmaTweaks** (by pugur523).
+An unofficial port of masa's Java mod **Item Scroller** for the LeviLamina client on Minecraft **Bedrock Edition**.
+It also adds features from **TweakerMore** (by Fallen-Breath) and **AmaTweaks** (by pugur523).
 
 Move items quickly with the mouse wheel or by dragging, mass-craft with registered recipes, and automate trading with villagers and restocking from chests.
 

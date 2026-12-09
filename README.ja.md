@@ -2,14 +2,14 @@
   <a href="README.md">English</a>
 </p>
 
-<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for Bedrock"></p>
+<p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
-# Item Scroller for Bedrock
+# Item Scroller for LeviLamina
 
 作者: **Noyn**
 
-Minecraft **Bedrock Edition** 向けの LeviLamina クライアント Mod です。
-Java 版の便利 Mod **Item Scroller**（masa 氏）を移植し、**TweakerMore**（Fallen-Breath 氏）と **AmaTweaks**（pugur523 氏）の一部の機能も加えています。
+masa 氏の Java 版 MOD **Item Scroller** を、Minecraft 統合版 (Bedrock Edition) の LeviLamina クライアント向けに移植したものです。
+**TweakerMore**（Fallen-Breath 氏）と **AmaTweaks**（pugur523 氏）の一部の機能も加えています。
 
 マウスホイールやドラッグでアイテムをすばやく移動したり、登録したレシピで大量クラフトしたり、村人との取引やチェストの補充を自動化したりできます。
 
