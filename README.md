@@ -29,6 +29,7 @@ Move items quickly with the mouse wheel or by dragging, mass-craft with register
 12. [Troubleshooting](#troubleshooting)
 13. [Building](#building)
 14. [Acknowledgments](#acknowledgments)
+15. [License](#license)
 
 ## Requirements
 
@@ -320,8 +321,12 @@ xmake -y
 - [Praxis](https://github.com/rometet/praxis) by rometet (GPL-3.0): the settings screen design — its companion GuiBridge, Dear ImGui's StyleColorsDark palette and 18 px metrics (`src/Overlay.cpp`), and the cursor handling in `src/Suppress.cpp`, which follows its StandaloneGuiHost.
 - [LHolo](https://github.com/rometet/LHolo) by rometet (GPL-3.0): the client-only material grab behind auto restock without opening a container (`src/SilentRestock.cpp`, written anew here), and the render context that draws nothing while a screen is hidden (`src/Suppress.cpp`).
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake: how the "Use" button input is reproduced, and loading textures at runtime — strings are rasterized with GDI and uploaded as runtime textures the way Lamium uploads its images (`src/Overlay.cpp`).
-- [ModMenu](https://github.com/liNoyn/ModMenu) (MIT): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
+- [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
 - The bundled fonts in `fonts/`, all under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`): Corporate Logo ver3 (LOGOTYPE.JP / Source Han Sans), Noto Sans JP (Google), Inter (Rasmus Andersson), and IBM Plex Sans (IBM).
+
+## License
+
+Source code is licensed under **LGPL-3.0-only** ([LICENSE](LICENSE), [COPYING](COPYING)).
 
 ## Contributors
 

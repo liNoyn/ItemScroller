@@ -29,6 +29,7 @@ masa 氏の Java 版 MOD **Item Scroller** を、Minecraft 統合版 (Bedrock Ed
 12. [困ったとき](#困ったとき)
 13. [ビルド](#ビルド)
 14. [謝辞](#謝辞)
+15. [ライセンス](#ライセンス)
 
 ## 動作環境
 
@@ -320,8 +321,12 @@ xmake -y
 - [Praxis](https://github.com/rometet/praxis) by rometet（GPL-3.0）：設定画面の設計。GuiBridge、Dear ImGui の StyleColorsDark パレットと 18 px の寸法（`src/Overlay.cpp`）、StandaloneGuiHost に倣ったカーソルの扱い（`src/Suppress.cpp`）。
 - [LHolo](https://github.com/rometet/LHolo) by rometet（GPL-3.0）：画面を開かずにコンテナからアイテムを取る仕組み。自動補充の裏側となるクライアント専用の取得処理（`src/SilentRestock.cpp`、独自に実装）と、画面を隠す間の描画しないレンダーコンテキスト（`src/Suppress.cpp`）。
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake：「使う」ボタンの入力を再現する方法と、実行時テクスチャの読み込み。文字列を GDI でラスタライズし、Lamium の画像と同様に実行時テクスチャとしてアップロードする（`src/Overlay.cpp`）。
-- [ModMenu](https://github.com/liNoyn/ModMenu)（MIT）：`modmenu.json` を同梱し、ModMenu からゲーム内で `itemscroller.json` を編集できる。
+- [ModMenu](https://github.com/liNoyn/ModMenu)（LGPL-3.0）：`modmenu.json` を同梱し、ModMenu からゲーム内で `itemscroller.json` を編集できる。
 - `fonts/` に同梱するフォント。いずれも **SIL Open Font License 1.1**（`assets/fonts/THIRD_PARTY_FONTS.md` を参照）：Corporate Logo ver3（LOGOTYPE.JP / 源ノ角ゴシック）、Noto Sans JP（Google）、Inter（Rasmus Andersson）、IBM Plex Sans（IBM）。
+
+## ライセンス
+
+ソースコードは **LGPL-3.0-only**（[LICENSE](LICENSE)、[COPYING](COPYING)）です。
 
 ## Contributors
 
