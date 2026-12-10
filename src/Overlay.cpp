@@ -73,7 +73,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.8.1"
+#define ITEM_SCROLLER_VERSION "0.9.0"
 
 namespace item_scroller::overlay {
 
@@ -491,10 +491,10 @@ void drawTradeMarks(Painter& p, Ctx& ctx, ScreenView& view, float px, float py, 
 }
 
 // ===========================================================================
-// Config screen: the Praxis Client (rometet/praxis, companion GuiBridge.cpp)
-// F10 window rebuilt with the game's UI renderer. Everything is laid out in
-// screen pixels with Dear ImGui's metrics (StyleColorsDark + applyPraxisStyle,
-// 18 px font) and converted to ScreenView units when drawn.
+// Config screen: the layout of the Java mod's malilib config screen (tabs, one
+// row per option: name, value, reset) drawn in the look of Bedrock's OreUI.
+// Everything is laid out in screen pixels and converted to ScreenView units
+// when drawn.
 // ===========================================================================
 
 struct InEvent {
@@ -513,47 +513,51 @@ void pushIn(InEvent e) {
     if (gIn.size() < 512) gIn.push_back(e);
 }
 
-// ---- palette (ARGB). ImGui ABGR from RuntimePolicy.h / StyleColorsDark ----
+// ---- palette (ARGB): Bedrock's OreUI ----
 namespace col {
-constexpr unsigned windowBg   = 0xEB0E0F16; // background, opacity 0.94
-constexpr unsigned childBg    = 0xAD0E0F16; // x 0.74
-constexpr unsigned cardHov    = 0xAD191A2A; // ChildBg + (.045,.045,.08)
-constexpr unsigned border     = 0x7D3D337A; // accentOutline x 0.52
-constexpr unsigned button     = 0x663D337A;
-constexpr unsigned buttonHov  = 0xCC3D337A;
-constexpr unsigned buttonAct  = 0xD96E5CED;
-constexpr unsigned headerAct  = 0xCC6E5CED;
-constexpr unsigned separator  = 0x7A3D337A;
-constexpr unsigned frame      = 0xC40E0F16;
-constexpr unsigned frameHov   = 0x8C3D337A;
-constexpr unsigned frameAct   = 0xAB4296FA; // StyleColorsDark FrameBgActive
-constexpr unsigned accent     = 0xFF6E5CED; // CheckMark / SliderGrab
-constexpr unsigned grabAct    = 0xD96E5CED;
-constexpr unsigned titleBg    = 0xFF294A7A; // TitleBgActive
-constexpr unsigned text       = 0xFFFFFFFF;
-constexpr unsigned disabled   = 0xFF808080;
-constexpr unsigned warn       = 0xFFFFB847; // (1, .72, .28)
-constexpr unsigned popup      = 0xF0141414;
-constexpr unsigned modalDim   = 0x59CCCCCC;
-constexpr unsigned scrollBg   = 0x87050505;
-constexpr unsigned scrollGrab = 0xFF4F4F4F;
-constexpr unsigned scrollHov  = 0xFF696969;
-constexpr unsigned scrollAct  = 0xFF828282;
-constexpr unsigned resizeGrip = 0x334296FA;
-constexpr unsigned tableHead  = 0xFF303033;
-constexpr unsigned tableLine  = 0xFF3B3B40;
+constexpr unsigned dim       = 0xA6000000;
+constexpr unsigned edge      = 0xFF1E1E1F; // outlines
+constexpr unsigned panel     = 0xFF313233;
+constexpr unsigned header    = 0xFF48494A;
+constexpr unsigned row       = 0xFF48494A;
+constexpr unsigned rowHov    = 0xFF58595B;
+constexpr unsigned rowSide   = 0xFF3A3B3C;
+constexpr unsigned text      = 0xFFFFFFFF;
+constexpr unsigned sub       = 0xFFB1B2B5;
+constexpr unsigned faint     = 0xFF8C8D90;
+constexpr unsigned btn       = 0xFFD0D1D4;
+constexpr unsigned btnHov    = 0xFFB1B2B5;
+constexpr unsigned btnSide   = 0xFF58585A;
+constexpr unsigned btnHi     = 0xFFECEDEE;
+constexpr unsigned btnText   = 0xFF1E1E1F;
+constexpr unsigned btnFaint  = 0xFF6D6E70; // "unset" on a gray button
+constexpr unsigned conflict  = 0xFFB3261E; // duplicate key on a gray button
+constexpr unsigned off       = 0xFF5A5B5C; // disabled button
+constexpr unsigned offSide   = 0xFF3A3B3C;
+constexpr unsigned offText   = 0xFF8C8D90;
+constexpr unsigned green     = 0xFF3C8527;
+constexpr unsigned greenHov  = 0xFF2A641C;
+constexpr unsigned greenSide = 0xFF1D4D13;
+constexpr unsigned greenHi   = 0xFF4F913C;
+constexpr unsigned green2    = 0xFF6CC349; // green text on the panel
+constexpr unsigned track     = 0xFF8C8D90;
+constexpr unsigned trackHov  = 0xFF7A7B7E;
+constexpr unsigned field     = 0xFF1E1E1F;
+constexpr unsigned warn      = 0xFFFFE866;
+constexpr unsigned tipBg     = 0xF5101011;
+constexpr unsigned tipLine   = 0xFF5A5B5C;
 } // namespace col
 
 // ---- metrics (pixels) ----
 namespace m {
-constexpr float font = 18, frameH = 24, padX = 4, padY = 3, spX = 8, spY = 4, winPad = 8, inner = 4;
-constexpr float rounding = 10, childRounding = 8, frameRounding = 5, scrollbar = 14, grabMin = 12;
+constexpr float font = 21, pad = 14, gap = 6, lip = 4, knobW = 16, scrollbar = 12;
+constexpr float headerH = 54, tabH = 38, ctlH = 34, rowH = 48, rowGap = 4;
 } // namespace m
 
 // ---- UTF-8 helpers ----
 size_t cpLen(unsigned char c) { return c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1; }
 
-// ---- Praxis font: Corporate Logo ver3 Bold (SIL OFL 1.1), 18 px like Praxis's
+// ---- UI font: Noto Sans JP (SIL OFL 1.1), as OreUI uses Noto Sans,
 // ImGui font. Strings are rasterized with GDI and uploaded as runtime textures
 // (the way Lamium uploads its images), then drawn 1:1 in screen pixels.
 namespace ttf {
@@ -615,8 +619,6 @@ std::wstring toWide(uint32_t c) {
     return {static_cast<wchar_t>(0xD800 + (c >> 10)), static_cast<wchar_t>(0xDC00 + (c & 0x3FF))};
 }
 
-// Praxis "UIフォント": 0 Noto Sans JP + Inter, 1 IBM Plex Sans (+ Noto Sans JP), 2 Corporate Logo
-int   gFontMode   = 0;
 int   gFontGen    = 0; // bumped when the font changes (width caches)
 HFONT gPrimary    = nullptr;
 HFONT gFallback   = nullptr; // Japanese for the Latin fonts
@@ -624,7 +626,7 @@ int   gAscPrimary = 0, gAscFallback = 0, gAscent = 0;
 
 HFONT makeFont(wchar_t const* face) {
     LOGFONTW lf{};
-    lf.lfHeight  = 18; // cell height, as ImGui's 18 px font size
+    lf.lfHeight  = 21; // cell height
     lf.lfWeight  = FW_NORMAL;
     lf.lfCharSet = DEFAULT_CHARSET;
     lf.lfQuality = ANTIALIASED_QUALITY;
@@ -666,31 +668,16 @@ void resetAtlas() {
     ++gFontGen;
 }
 
-bool selectFonts(int mode) {
+bool selectFonts() {
     if (gPrimary) DeleteObject(gPrimary);
     if (gFallback) DeleteObject(gFallback);
-    gPrimary = gFallback = nullptr;
-    auto noto            = [] { return makeFont({L"Noto Sans JP Regular", L"Noto Sans JP"}); };
-    switch (mode) {
-    case 1:
-        gPrimary  = makeFont({L"IBM Plex Sans"});
-        gFallback = noto();
-        break;
-    case 2:
-        gPrimary = makeFont({L"\u30b3\u30fc\u30dd\u30ec\u30fc\u30c8\u30fb\u30ed\u30b4 ver3 Bold", L"Corporate Logo Bold ver3", L"Corporate Logo ver3"});
-        break;
-    default:
-        gPrimary  = makeFont({L"Inter", L"Inter Regular"});
-        gFallback = noto();
-        break;
-    }
-    if (!gPrimary) std::swap(gPrimary, gFallback);
+    gFallback = nullptr;
+    gPrimary  = makeFont({L"Noto Sans JP Regular", L"Noto Sans JP"});
     if (!gPrimary) return false;
     gAscPrimary  = ascentOf(gPrimary);
-    gAscFallback = ascentOf(gFallback);
-    gAscent      = std::max(gAscPrimary, gAscFallback);
-    gCellH       = 18 + 4;
-    gFontMode    = mode;
+    gAscFallback = 0;
+    gAscent      = gAscPrimary;
+    gCellH       = 21 + 4;
     resetAtlas();
     return true;
 }
@@ -702,7 +689,7 @@ bool init() {
     try {
         auto dir    = ItemScrollerMod::getInstance().getSelf().getModDir() / "fonts";
         int  loaded = 0;
-        for (auto const* file : {"NotoSansJP-wght.ttf", "Inter-opsz-wght.ttf", "IBMPlexSans-Regular.ttf", "Corporate-Logo-Bold-ver3.otf"}) {
+        for (auto const* file : {"NotoSansJP-wght.ttf"}) {
             std::ifstream     in(dir / file, std::ios::binary);
             std::vector<char> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             DWORD             count = 0;
@@ -713,26 +700,14 @@ bool init() {
             return false;
         }
         gDc = CreateCompatibleDC(nullptr);
-        if (!selectFonts(gFontMode) && !selectFonts(0) && !selectFonts(2)) {
-            logger.warn("font: the Praxis fonts could not be selected, using the game font");
+        if (!selectFonts()) {
+            logger.warn("font: Noto Sans JP could not be selected, using the game font");
             return false;
         }
         gOk = true;
-        logger.info("font: {} Praxis fonts loaded (UI font {})", loaded, gFontMode);
+        logger.info("font: Noto Sans JP loaded");
     } catch (...) {}
     return gOk;
-}
-
-void setMode(int mode) {
-    gFontMode = mode;
-    if (!gOk && gDc) { // switched off earlier: try again with the chosen font
-        gOk       = selectFonts(mode);
-        gAnyDrawn = false;
-        gUploads  = 0;
-        gMisses   = 0;
-        return;
-    }
-    if (gOk) selectFonts(mode);
 }
 
 // Rasterize a glyph into the atlas (once).
@@ -853,7 +828,7 @@ struct G {
         float       x, y;
         unsigned    c;
     };
-    std::vector<TextCmd> queue; // Praxis-font text, drawn when the layer is flushed
+    std::vector<TextCmd> queue; // UI-font text, drawn when the layer is flushed
 
     // rectangles first, then this layer's text (the renderer batches text last)
     void flushLayer() {
@@ -1094,7 +1069,7 @@ struct G {
     }
 };
 
-// ---- widgets (ImGui look) ----
+// ---- widgets (OreUI look: square corners, a dark outline, a lip under the face) ----
 struct Hit {
     Rect                     r;
     std::function<void(int)> click; // button 1 / 2 / 3
@@ -1122,62 +1097,118 @@ Hit& addHit(Rect r, std::function<void(int)> click = {}, std::vector<std::string
     return gHits.back();
 }
 
-void button(G& g, Rect r, std::string const& label, unsigned base = col::button, unsigned fg = col::text) {
-    g.round(r, m::frameRounding, hovered(r) ? col::buttonHov : base);
-    g.ring(r, m::frameRounding, col::border);
-    g.text(r.x + (r.w - g.tw(label)) / 2, r.y + (r.h - m::font) / 2, label, fg);
-}
-float buttonW(G& g, std::string const& label) { return g.tw(label) + 2 * m::padX; }
+Rect inset(Rect r, float d) { return {r.x + d, r.y + d, r.w - 2 * d, r.h - 2 * d}; }
 
-void checkMark(G& g, Rect box) {
-    float pad = std::max(1.0f, std::floor(box.w / 6));
-    float sz  = box.w - 2 * pad;
-    float t   = std::max(sz / 5, 1.0f);
-    sz -= t * 0.5f;
-    float x = box.x + pad + t * 0.25f, y = box.y + pad + t * 0.25f;
-    float third = sz / 3, bx = x + third, by = y + sz - third * 0.5f;
-    g.line(bx - third, by - third, bx, by, t, col::accent);
-    g.line(bx, by, bx + third * 2, by - third * 2, t, col::accent);
+// Drops whole code points from the end until the text fits ("..." added).
+std::string fitEnd(G& g, std::string s, float w) {
+    if (g.tw(s) <= w) return s;
+    auto pop = [&] {
+        while (!s.empty() && (static_cast<unsigned char>(s.back()) & 0xC0) == 0x80) s.pop_back();
+        if (!s.empty()) s.pop_back();
+    };
+    while (!s.empty() && g.tw(s + "...") > w) pop();
+    return s + "...";
 }
-
-void separatorText(G& g, float x, float y, float w, std::string const& label) {
-    float ty = y + m::padY;
-    float tx = x + 20;
-    float cy = y + m::frameH / 2 - 1.5f;
-    g.fill({x, cy, 20 - m::spX, 3}, col::separator);
-    g.text(tx, ty, label, col::text);
-    float rx = tx + g.tw(label) + m::spX;
-    g.fill({rx, cy, x + w - rx, 3}, col::separator);
+// Drops code points from the front (text being typed keeps its end visible).
+std::string fitStart(G& g, std::string s, float w) {
+    while (!s.empty() && g.tw(s) > w) s.erase(0, cpLen(static_cast<unsigned char>(s[0])));
+    return s;
 }
 
-// The game hides the OS cursor while it draws; the window draws its own arrow.
-void drawCursor(G& g) {
-    if (gMx < 0) return;
-    std::vector<std::pair<float, float>> arrow{{0, 0}, {0, 17}, {4, 13}, {7, 20}, {10, 19}, {7, 12}, {12, 12}};
-    std::vector<std::pair<float, float>> outer, inner;
-    for (auto [x, y] : arrow) outer.emplace_back(gMx + x * 1.1f - 1, gMy + y * 1.1f - 1.5f);
-    for (auto [x, y] : arrow) inner.emplace_back(gMx + x * 0.85f + 0.6f, gMy + y * 0.85f + 1.2f);
-    g.poly(outer, 0xFF000000);
-    g.poly(inner, 0xFFFFFFFF);
+enum class Btn { Gray, Green, Off };
+unsigned btnText(Btn s) { return s == Btn::Green ? col::text : s == Btn::Off ? col::offText : col::btnText; }
+
+// face over a darker lip, a light line along the top
+void button3d(G& g, Rect r, Btn style, bool hot) {
+    unsigned face = col::btn, lip = col::btnSide, hi = col::btnHi;
+    if (style == Btn::Green) face = hot ? col::greenHov : col::green, lip = col::greenSide, hi = col::greenHi;
+    else if (style == Btn::Off) face = col::off, lip = col::offSide, hi = col::off;
+    else if (hot) face = col::btnHov;
+    g.fill(r, col::edge);
+    Rect in = inset(r, 1);
+    g.fill({in.x, in.y + in.h - m::lip, in.w, m::lip}, lip);
+    Rect f{in.x, in.y, in.w, in.h - m::lip};
+    g.fill(f, face);
+    g.fill({f.x, f.y, f.w, 2}, hi);
+}
+// the face of a button3d (where its label goes)
+Rect faceOf(Rect r) { return {r.x + 1, r.y + 1, r.w - 2, r.h - 2 - m::lip}; }
+
+void button(G& g, Rect r, std::string const& label, Btn style = Btn::Gray, unsigned fg = 0) {
+    button3d(g, r, style, style != Btn::Off && hovered(r));
+    Rect  f = faceOf(r);
+    auto  s = fitEnd(g, label, f.w - 8);
+    g.text(f.x + (f.w - g.tw(s)) / 2, f.y + 1 + (f.h - m::font) / 2, s, fg ? fg : btnText(style));
+}
+float buttonW(G& g, std::string const& label) { return g.tw(label) + 28; }
+
+// OreUI switch: green with a bar when on, gray with a ring when off, square knob
+void toggle(G& g, Rect r, bool on) {
+    bool hot = hovered(r);
+    g.fill(r, col::edge);
+    Rect t = inset(r, 2);
+    g.fill(t, on ? (hot ? col::greenHov : col::green) : (hot ? col::trackHov : col::track));
+    float kw = t.h;
+    float free = t.w - kw;
+    float cx = on ? t.x + free / 2 : t.x + kw + free / 2, cy = t.y + t.h / 2;
+    if (on) g.fill({std::round(cx - 1), std::round(cy - t.h * 0.28f), 2, std::round(t.h * 0.56f)}, col::text);
+    else g.circle(cx, cy, t.h * 0.22f, 1.6f, col::text);
+    button3d(g, {on ? t.x + t.w - kw : t.x, t.y, kw, t.h}, Btn::Gray, false);
+}
+
+// track with a green filled part and a square knob
+void slider(G& g, Rect r, float t, bool active) {
+    float cy = std::round(r.y + r.h / 2);
+    Rect  bar{r.x, cy - 4, r.w, 8};
+    g.fill(bar, col::edge);
+    Rect in = inset(bar, 1);
+    g.fill(in, col::track);
+    float kx = std::round(r.x + t * (r.w - m::knobW));
+    g.fill({in.x, in.y, std::max(0.0f, kx + m::knobW / 2 - in.x), in.h}, col::green);
+    button3d(g, {kx, r.y, m::knobW, r.h}, Btn::Gray, active || hovered(r));
+}
+
+void field(G& g, Rect r, std::string const& text, bool focus, std::string const& hint = {}) {
+    g.fill(r, focus ? col::text : hovered(r) ? col::sub : col::faint);
+    Rect in = inset(r, 2);
+    g.fill(in, col::field);
+    float tx = in.x + 8, tw = in.w - 16, ty = in.y + (in.h - m::font) / 2;
+    if (text.empty() && !focus) g.text(tx, ty, fitEnd(g, hint, tw), col::faint);
+    else if (focus) g.text(tx, ty, fitStart(g, text + "_", tw), col::text);
+    else g.text(tx, ty, fitEnd(g, text, tw), col::text);
+}
+
+void closeIcon(G& g, Rect f, unsigned c) {
+    float cx = f.x + f.w / 2, cy = f.y + f.h / 2, s = std::min(f.w, f.h) * 0.26f;
+    g.line(cx - s, cy - s, cx + s, cy + s, 2.2f, c);
+    g.line(cx - s, cy + s, cx + s, cy - s, 2.2f, c);
+}
+void searchIcon(G& g, float x, float y, unsigned c) {
+    g.circle(x + 6, y + 6, 5, 1.8f, c);
+    g.line(x + 9.5f, y + 9.5f, x + 14, y + 14, 2.2f, c);
 }
 
 void tooltip(G& g, float W, float H, std::vector<std::string> const& lines) {
     if (lines.empty()) return;
-    std::vector<std::string> out;
-    for (auto const& l : lines) {
-        auto w = g.wrap(l, 460);
-        out.insert(out.end(), w.begin(), w.end());
+    std::vector<std::pair<std::string, bool>> out; // line, first paragraph
+    for (size_t i = 0; i < lines.size(); ++i) {
+        for (auto const& l : g.wrap(lines[i], 440)) out.emplace_back(l, i == 0);
     }
     float w = 0;
-    for (auto const& l : out) w = std::max(w, g.tw(l));
-    float h = out.size() * m::font + 2 * m::winPad;
-    w += 2 * m::winPad;
-    float x = gMx + 16, y = gMy + 8;
-    if (x + w > W) x = std::max(0.0f, gMx - w - 4);
+    for (auto const& [l, first] : out) w = std::max(w, g.tw(l));
+    float lineH = m::font + 2;
+    float h     = out.size() * lineH + 16;
+    w += 20;
+    float x = gMx + 16, y = gMy + 12;
+    if (x + w > W) x = std::max(0.0f, gMx - w - 6);
     if (y + h > H) y = std::max(0.0f, H - h);
-    g.round({x, y, w, h}, m::rounding, col::popup);
-    g.ring({x, y, w, h}, m::rounding, col::border);
-    for (size_t i = 0; i < out.size(); ++i) g.text(x + m::winPad, y + m::winPad + i * m::font, out[i], col::text);
+    Rect r{std::round(x), std::round(y), w, h};
+    g.fill(r, col::edge);
+    g.fill(inset(r, 1), col::tipLine);
+    g.fill(inset(r, 2), col::tipBg);
+    for (size_t i = 0; i < out.size(); ++i) {
+        g.text(r.x + 10, r.y + 8 + i * lineH, out[i].first, out[i].second ? col::text : col::sub);
+    }
 }
 
 // Scrollable column of rows of known height; scrolled by whole rows.
@@ -1185,9 +1216,9 @@ void tooltip(G& g, float W, float H, std::vector<std::string> const& lines) {
 std::vector<float> listRows(G& g, Rect area, std::vector<float> const& heights, int& scroll) {
     float total = 0;
     for (float h : heights) total += h;
-    bool  bar   = total > area.h + 0.5f;
-    int   fit   = 0;
-    float acc   = 0;
+    bool  bar = total > area.h + 0.5f;
+    int   fit = 0;
+    float acc = 0;
     for (int i = static_cast<int>(heights.size()) - 1; i >= 0; --i) {
         acc += heights[static_cast<size_t>(i)];
         if (acc > area.h) break;
@@ -1205,108 +1236,16 @@ std::vector<float> listRows(G& g, Rect area, std::vector<float> const& heights, 
     ScrollArea sa{area, &scroll, maxScroll, {}, 0};
     if (bar) {
         Rect track{area.x + area.w - m::scrollbar, area.y, m::scrollbar, area.h};
-        g.fill(track, col::scrollBg);
-        float frac  = std::clamp(area.h / total, 0.05f, 1.0f);
-        float th    = std::max(m::grabMin, (track.h - 4) * frac);
-        float ty    = track.y + 2 + (track.h - 4 - th) * (maxScroll ? static_cast<float>(scroll) / maxScroll : 0);
-        Rect  thumb{track.x + 2, ty, track.w - 4, th};
-        g.round(thumb, m::frameRounding, gDragScrollPtr == &scroll ? col::scrollAct : hovered(track) ? col::scrollHov : col::scrollGrab);
+        g.fill(track, col::edge);
+        float frac = std::clamp(area.h / total, 0.05f, 1.0f);
+        float th   = std::max(24.0f, (track.h - 2) * frac);
+        float ty   = track.y + 1 + (track.h - 2 - th) * (maxScroll ? static_cast<float>(scroll) / maxScroll : 0);
+        button3d(g, {track.x + 1, std::round(ty), track.w - 2, std::round(th)}, Btn::Gray, gDragScrollPtr == &scroll || hovered(track));
         sa.track = track;
         sa.thumb = th;
     }
     gScrollAreas.push_back(sa);
     return ys;
-}
-
-// ---- Item Scroller as Praxis "modules" ----
-enum Cat { Craft, Move, Trade, Auto, Misc, Ama, CatCount };
-char const* catName(int c) {
-    static char const* n[] = {"クラフト", "移動", "交易", "自動化", "その他", "AmaTweaks"};
-    return c >= 0 && c < CatCount ? n[c] : "その他";
-}
-
-struct Module {
-    char const*          name;
-    char const*          desc;
-    int                  cat;
-    opt::Id              toggle;
-    int                  toggleKey; // hotkey that switches it, or -1
-    std::vector<opt::Id> settings;
-};
-
-std::vector<Module> const& modules() {
-    using namespace opt;
-    static std::vector<Module> const v{
-        {"クラフト補助", "レシピの登録・一覧表示と、まとめてクラフトする操作を使えるようにします。", Craft, enableCraftingFeatures, -1,
-         {craftingRenderRecipeItems, craftingRecipesSaveToFile, craftingRecipesSaveFileIsGlobal, carpetCtrlQCraftingEnabledOnServer,
-          recipeView, storeRecipe, craftEverything, moveCraftResults, throwCraftResults}},
-        {"大量クラフト", "キーを押している間、選んだレシピを材料が尽きるまで繰り返しクラフトします。", Craft, enableCraftingFeatures, -1,
-         {massCraftInterval, massCraftIterations, massCraftRequestBudget, massCraftThrowLimit, massCraftSwapsOnly, massCraft}},
-        {"右クリックで1スタック分クラフト", "完成品を右クリックすると、1スタック分まとめてクラフトします。", Craft, enableRightClickCraftingOneStack, -1, {}},
-        {"ホイールで1個ずつ移動", "スタックの上でホイールを回すと、アイテムを1個ずつ反対側へ移します。", Move, enableScrollingSingle, -1,
-         {reverseScrollDirectionSingle, useSlotPositionAwareScrollDirection}},
-        {"ホイールでスタック移動", "修飾キーを押しながらホイールを回すと、スタックごと移します。", Move, enableScrollingStacks, -1,
-         {reverseScrollDirectionStacks, modifierMoveStack}},
-        {"ホイールで同じアイテムを移動", "修飾キーを押しながらホイールを回すと、同じ種類をまとめて移します。", Move, enableScrollingMatchingStacks, -1,
-         {modifierMoveMatching}},
-        {"ホイールで全部移動", "修飾キーを押しながらホイールを回すと、すべてのアイテムを移します。", Move, enableScrollingEverything, -1,
-         {modifierMoveEverything}},
-        {"ドラッグ・W/S 移動", "キーを押しながらスロットをなぞって、まとめて移動・ドロップします。", Move, modMainToggle, -1,
-         {keyDragMoveStacks, keyDragMoveLeaveOne, keyDragMoveMatching, keyDragMoveOne, keyDragDropLeaveOne, keyDragDropSingle,
-          keyDragDropStacks, keyMoveEverything, wsMoveUpSingle, wsMoveUpStacks, wsMoveUpMatching, wsMoveUpLeaveOne, wsMoveDownSingle,
-          wsMoveDownStacks, wsMoveDownMatching, wsMoveDownLeaveOne}},
-        {"Shift+配置で同種を移動", "Shift を押しながらアイテムを置くと、同じ種類をまとめて移します。", Move, enableShiftPlaceItems, -1, {}},
-        {"Shift+ドロップで同種を捨てる", "Shift を押しながら画面の外へ落とすと、同じ種類をまとめて捨てます。", Move, enableShiftDropItems, -1, {}},
-        {"ドロップキーで同種を捨てる", "ドロップキーで、カーソル下と同じアイテムをすべて捨てます。", Move, enableDropkeyDropMatching, -1,
-         {dropAllMatching}},
-        {"村人交易", "交易のお気に入り(星)と、お気に入りをまとめて取引する操作を使えるようにします。", Trade, enableVillagerTradeFeatures, -1,
-         {villagerTradeUseGlobalFavorites, villagerTradeListRememberScrollPosition, villagerTradeFavorites,
-          modifierToggleVillagerGlobalFavorite}},
-        {"交易画面のホイール", "交易画面の完成品の上でホイールを回すと、取引や材料の出し入れをします。", Trade, enableScrollingVillager, -1, {}},
-        {"取引の使用回数を表示", "交易の一覧で、各取引の矢印の下に「使った回数/上限」を表示します (上限に達すると赤)。", Trade,
-         villagerOfferUsesDisplay, -1, {}},
-        {"シュルカーボックスの中身ヒント", "シュルカーボックスのアイコンの左下に中身を小さく表示し、右端に埋まり具合のバーを出します。", Misc,
-         shulkerBoxItemContentHint, -1,
-         {shulkerBoxItemContentHintScale, shulkerBoxItemContentHintShowBarOnMixed, shulkerBoxItemContentHintCustomNamesOverrideItem}},
-        {"自動取引", "村人を開くと、お気に入りの取引をできるだけ行って、すぐに閉じます。", Auto, autoVillagerTradeFavorites,
-         autoVillagerTradeFavoritesToggle, {autoVillagerTradeFavoritesToggle}},
-        {"コンテナ自動整理", "チェストなどを開くと、中身をすべて捨てて閉じます。", Auto, autoCleanContainer, autoCleanContainerToggle,
-         {autoCleanContainerIgnoreEnderChest, autoCleanContainerToggle}},
-        {"コンテナ自動補充", "チェストなどを開くと、インベントリで一番多いアイテムを詰めて閉じます。", Auto, autoFillContainer,
-         autoFillContainerToggle, {autoFillContainerIgnoreEnderChest, autoFillContainerThreshold, autoFillContainerToggle}},
-        {"コンテナに同じアイテムを戻す", "チェストなどを開くと、中にすでにある種類のアイテムを手持ちから戻して閉じます。", Auto,
-         autoPutBackExistedItem, autoPutBackExistedItemToggle, {autoPutBackExistedItemToggle}},
-        {"Item Scroller 全体", "この Mod のすべての機能をまとめてオン・オフします。", Misc, modMainToggle, toggleModOnOff,
-         {toggleModOnOff, openConfigGui, rateLimitClickPackets, packetRateLimit, slotDebug, useRecipeCaching, clientCraftingFixOn1_12,
-          massCraftInhibitMidUpdates, enableScrollingStacksFallback}},
-        // AmaTweaks (pugur523/ama-tweaks)
-        {"コンテナから自動補充", "チェストやシュルカーボックスを開くと、リストのアイテムを手持ちのスタックへ満タンまで補充します。", Ama,
-         tweakAutoRestockInventory, tweakAutoRestockInventoryKey,
-         {inventoryRestockList, inventoryRestockOnlyAllowShulkerBox, onAutoRestockCloseGui, tweakAutoRestockInventoryKey}},
-        {"自動で食べる", "満腹度がしきい値以下になったら、インベントリの食べ物を自動で食べます。", Ama, tweakAutoEat, tweakAutoEatKey,
-         {autoEatThreshold, cancelAutoEatWhileDoingAction, glidingAutoEatDisabled, autoEatPutBackFood, foodSwitchableSlot, tweakAutoEatKey}},
-        {"ロケット花火で自動滑空", "エリトラで滑空中に速度が落ちたら、飛翔時間が一番長いロケット花火を自動で使います。", Ama, tweakAutoFireworkGlide,
-         tweakAutoFireworkGlideKey, {autoGlideSpeedThreshold, autoFireworkUseInterval, fireworkSwitchableSlot, tweakAutoFireworkGlideKey}},
-        {"スコアボードを短く表示", "サイドバーのスコアを 12345 → 12.3K のように短く表示します。", Ama, tweakCompactScoreboard,
-         tweakCompactScoreboardKey, {tweakCompactScoreboardKey}},
-        {"前進し続ける", "前進キーを押し続けます。", Ama, tweakHoldForward, tweakHoldForwardKey, {tweakHoldForwardKey}},
-        {"後退し続ける", "後退キーを押し続けます。", Ama, tweakHoldBack, tweakHoldBackKey, {tweakHoldBackKey}},
-        {"左に進み続ける", "左に進むキーを押し続けます。", Ama, tweakHoldLeft, tweakHoldLeftKey, {tweakHoldLeftKey}},
-        {"右に進み続ける", "右に進むキーを押し続けます。", Ama, tweakHoldRight, tweakHoldRightKey, {tweakHoldRightKey}},
-        {"足元のブロックを守る", "前や横に歩いている間、足元より下のブロックを壊せなくします (露天掘り向け)。", Ama, tweakSafeStepProtection,
-         tweakSafeStepProtectionKey, {tweakSafeStepProtectionKey}},
-        {"チームの色をなくす", "プレイヤーの名前タグから色を消して、白一色で表示します。", Ama, tweakMonoTeamColor,
-         tweakMonoTeamColorKey, {tweakMonoTeamColorKey}},
-        {"自分の名前タグを表示", "三人称視点のとき、自分の頭の上にも名前タグを表示します (統合版独自)。", Ama, tweakShowOwnNameTag,
-         tweakShowOwnNameTagKey, {tweakShowOwnNameTagKey}},
-        {"ポータルの枠を壊さない", "ネザーポータルに隣接するブロックを壊せなくします (初期設定では黒曜石は壊せます)。", Ama, tweakPreventBreakingAdjacentPortal,
-         tweakPreventBreakingAdjacentPortalKey,
-         {portalBreakingRestrictionListType, portalBreakingRestrictionWhiteList, portalBreakingRestrictionBlackList,
-          tweakPreventBreakingAdjacentPortalKey}},
-        {"ポータルの側面に置かない", "ネザーポータルの側面にブロックを置けなくします。", Ama, tweakPreventPlacementOnPortalSides,
-         tweakPreventPlacementOnPortalSidesKey, {tweakPreventPlacementOnPortalSidesKey}},
-    };
-    return v;
 }
 
 // Japanese labels (the Java option name stays searchable and is in the tooltip)
@@ -1447,11 +1386,26 @@ std::string prettyKeys(std::string const& storage) {
 }
 
 // ---- state ----
-enum Page { Modules, Keys, General, Info };
-Page                  gPage     = Modules;
-int                   gDetail   = -1; // module shown in detail
-int                   gCategory = -1;
-bool                  gFavOnly  = false;
+// The tabs of the Java config screen (malilib), plus the display settings.
+struct TabDef {
+    char const* jp;
+    char const* en;
+    int         tab; // Tab, or -1: display settings
+};
+std::vector<TabDef> const& tabs() {
+    static std::vector<TabDef> const v{
+        {"一般", "Generic", static_cast<int>(Tab::Generic)},
+        {"トグル", "Toggles", static_cast<int>(Tab::Toggles)},
+        {"ホットキー", "Hotkeys", static_cast<int>(Tab::Hotkeys)},
+        {"TweakerMore", "TweakerMore", static_cast<int>(Tab::TweakerMore)},
+        {"AmaTweaks", "AmaTweaks", static_cast<int>(Tab::AmaTweaks)},
+        {"AmaTweaks ホットキー", "AmaTweaks Hotkeys", static_cast<int>(Tab::AmaHotkeys)},
+        {"表示", "Display", -1},
+    };
+    return v;
+}
+
+int                   gTab = 0;
 std::string           gSearch;
 bool                  gSearchFocus = false;
 int                   gScroll      = 0;
@@ -1462,31 +1416,10 @@ Rect                  gCaptureCancel;
 int                   gEdit = -1; // option whose value is typed
 std::string           gEditText;
 int                   gDragSlider = -1;
-Rect                  gDragRect;
+Rect                  gDragRect; // the slider being dragged
 int                   gDragScrollMax = 0;
 Rect                  gDragTrack;
 float                 gDragThumb = 0;
-std::set<std::string> gFavorites;
-bool                  gFavLoaded = false;
-
-std::filesystem::path favoritesPath() { return configDir() / "ui_favorites.txt"; }
-void loadFavorites() {
-    if (gFavLoaded) return;
-    gFavLoaded = true;
-    std::ifstream in(favoritesPath());
-    for (std::string line; std::getline(in, line);) {
-        if (!line.empty()) gFavorites.insert(line);
-    }
-}
-void saveFavorites() {
-    std::ofstream out(favoritesPath(), std::ios::trunc);
-    for (auto const& f : gFavorites) out << f << "\n";
-}
-bool isFavorite(Module const& md) { return gFavorites.count(md.name) != 0; }
-void toggleFavorite(Module const& md) {
-    if (!gFavorites.erase(md.name)) gFavorites.insert(md.name);
-    saveFavorites();
-}
 
 std::string lower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -1531,13 +1464,11 @@ void loadPrefs() {
     std::ifstream in(prefsPath());
     for (std::string line; std::getline(in, line);) {
         if (line.rfind("nameMode=", 0) == 0) gNameMode = std::clamp(std::atoi(line.c_str() + 9), 0, 2);
-        if (line.rfind("font=", 0) == 0) ttf::gFontMode = std::clamp(std::atoi(line.c_str() + 5), 0, 2);
     }
 }
 void savePrefs() {
     std::ofstream out(prefsPath(), std::ios::trunc);
     out << "nameMode=" << gNameMode << "\n";
-    out << "font=" << ttf::gFontMode << "\n";
 }
 std::string shownName(std::string const& jp, std::string const& en) {
     switch (gNameMode) {
@@ -1637,12 +1568,10 @@ void captureUp(int vk) {
     if (gCaptureHeld.empty()) endCapture(true); // all released: done
 }
 
-void setPage(Page p, int detail = -1) {
+void setTab(int tab) {
     applyEdit();
-    gPage        = p;
-    gDetail      = detail;
+    gTab         = std::clamp(tab, 0, static_cast<int>(tabs().size()) - 1);
     gScroll      = 0;
-    gSearch.clear();
     gSearchFocus = false;
 }
 
@@ -1655,43 +1584,61 @@ void closeScreen() {
     gOpenedInGame = false;
 }
 
-// ---- option rows (detail / general pages) ----
-constexpr float kRowH = m::frameH + m::spY;
+// ---- option rows ----
+std::string tabName(TabDef const& t) { return gNameMode == 2 ? t.en : t.jp; }
 
-float optionRowHeight(Option const& o) {
-    (void)o;
-    return kRowH;
+std::vector<std::string> optionTip(Option const& o) {
+    std::vector<std::string> tip{optLabel(o) + "  (" + o.name + ")"};
+    for (auto const& l : splitLines(o.comment)) tip.push_back(l);
+    if (o.kind == Kind::Hotkey) tip.push_back(o.inGame ? "ゲーム操作中に使えます" : "所持品・収納画面で使えます");
+    return tip;
 }
 
-void optionRow(G& g, float x, float y, float w, int id) {
-    auto&       o     = options()[static_cast<size_t>(id)];
-    auto const  label = optLabel(o);
-    std::vector<std::string> tip{label + "  (" + o.name + ")"};
-    for (auto const& l : splitLines(o.comment)) tip.push_back(l);
+void setInt(int id, int v) {
+    auto& o = options()[static_cast<size_t>(id)];
+    v       = std::clamp(v, o.min, o.max);
+    if (v == o.i) return;
+    o.i = v;
+    saveConfig();
+}
 
-    float resetW = buttonW(g, "初期化");
-    float right  = x + w;
-    if (o.isModified()) {
-        Rect r{right - resetW, y, resetW, m::frameH};
-        button(g, r, "初期化");
-        addHit(r, [id](int b) {
+// One row: the name on the left, the value from `ctlX`, a reset button on the right.
+void optionRow(G& g, Rect row, float ctlX, int id) {
+    auto&      o   = options()[static_cast<size_t>(id)];
+    auto const tip = optionTip(o);
+    bool       hot = hovered(row);
+    g.fill(row, col::edge);
+    Rect body = inset(row, 1);
+    g.fill({body.x, body.y + body.h - 2, body.w, 2}, col::rowSide);
+    g.fill({body.x, body.y, body.w, body.h - 2}, hot ? col::rowHov : col::row);
+    float cy = body.y + (body.h - 2) / 2;
+    g.text(body.x + m::pad, cy - m::font / 2, fitEnd(g, optLabel(o), ctlX - body.x - 2 * m::pad), col::text);
+    addHit({row.x, row.y, ctlX - row.x, row.h}, {}, tip);
+
+    // reset (malilib keeps it in place, greyed out while the value is the default)
+    std::string reset  = "リセット";
+    float       resetW = buttonW(g, reset);
+    Rect        rb{body.x + body.w - m::pad - resetW, cy - m::ctlH / 2, resetW, m::ctlH};
+    bool        mod    = o.isModified();
+    button(g, rb, reset, mod ? Btn::Gray : Btn::Off);
+    if (mod) {
+        addHit(rb, [id](int b) {
             if (b != 1) return;
             options()[static_cast<size_t>(id)].reset();
             if (gEdit == id) gEdit = -1;
             saveConfig();
         }, {"初期値に戻す"});
-        right -= resetW + m::spX;
     }
+    float right = rb.x - m::gap * 2;
+    float avail = std::max(60.0f, right - ctlX);
 
     switch (o.kind) {
     case Kind::Bool: {
-        Rect box{x, y, m::frameH, m::frameH};
-        Rect all{x, y, m::frameH + m::inner + g.tw(label), m::frameH};
-        g.round(box, m::frameRounding, hovered(all) ? col::frameHov : col::frame);
-        g.ring(box, m::frameRounding, col::border);
-        if (o.b) checkMark(g, box);
-        g.text(box.x + box.w + m::inner, y + m::padY, label, col::text);
-        addHit(all, [id](int b) {
+        Rect t{ctlX, cy - 13, 56, 26};
+        toggle(g, t, o.b);
+        g.text(t.x + t.w + 10, cy - m::font / 2, o.b ? "オン" : "オフ", o.b ? col::text : col::sub);
+        Rect area{ctlX, row.y, std::min(avail, t.w + 10 + g.tw("オフ") + 4), row.h};
+        addHit(area, [id](int b) {
             if (b != 1) return;
             applyEdit();
             auto& op = options()[static_cast<size_t>(id)];
@@ -1701,78 +1648,54 @@ void optionRow(G& g, float x, float y, float w, int id) {
         break;
     }
     case Kind::Int: {
-        float fw = std::min(320.0f, std::max(120.0f, (right - x) * 0.5f));
-        Rect  f{x, y, fw, m::frameH};
         bool  editing = gEdit == id;
-        if (editing) {
-            g.round(f, m::frameRounding, col::frameAct);
-            g.ring(f, m::frameRounding, col::border);
-            g.text(f.x + m::padX, f.y + m::padY, gEditText + "_", col::text);
-        } else {
-            g.round(f, m::frameRounding, gDragSlider == id ? col::frameAct : hovered(f) ? col::frameHov : col::frame);
-            g.ring(f, m::frameRounding, col::border);
-            float sliderW = f.w - 4;
-            int   range   = std::max(1, o.max - o.min);
-            float grab    = std::clamp(sliderW / (range + 1), m::grabMin, sliderW);
-            float t       = static_cast<float>(o.i - o.min) / range;
-            Rect  gr{f.x + 2 + t * (sliderW - grab), f.y + 2, grab, f.h - 4};
-            g.round(gr, m::frameRounding, gDragSlider == id ? col::grabAct : col::accent);
-            auto v = std::to_string(o.i);
-            g.text(f.x + (f.w - g.tw(v)) / 2, f.y + m::padY, v, col::text);
-        }
-        g.text(f.x + f.w + m::inner, y + m::padY, label, col::text);
-        auto& h = addHit(f, [id, f](int b) {
-            auto& op = options()[static_cast<size_t>(id)];
-            if (b == 2 || (b == 1 && hotkey::keyHeld(VK_CONTROL))) { // ImGui Ctrl+click: type a value
-                if (gEdit != id) applyEdit();
-                gEdit     = id;
-                gEditText = b == 2 ? std::string() : std::to_string(op.i);
-            } else if (b == 1) {
+        Rect  box{ctlX, cy - m::ctlH / 2, 76, m::ctlH};
+        field(g, box, editing ? gEditText : std::to_string(o.i), editing);
+        auto& hb = addHit(box, [id](int b) {
+            if (b != 1 && b != 2) return;
+            if (gEdit != id) applyEdit();
+            gEdit     = id;
+            gEditText = b == 2 ? std::string() : std::to_string(options()[static_cast<size_t>(id)].i);
+        }, {"クリックで数値を入力 (Enter で確定)", "右クリックで空にして入力"});
+        auto wheel = [id](int dir) {
+            auto const& op = options()[static_cast<size_t>(id)];
+            setInt(id, op.i + dir * (hotkey::keyHeld(VK_SHIFT) ? 10 : 1));
+        };
+        hb.wheel = wheel;
+        float sw = std::min(300.0f, avail - box.w - m::gap * 2);
+        if (sw >= 60) {
+            Rect  s{box.x + box.w + m::gap * 2, cy - 11, sw, 22};
+            int   range = std::max(1, o.max - o.min);
+            slider(g, s, static_cast<float>(o.i - o.min) / range, gDragSlider == id);
+            auto& sh = addHit(s, [id, s](int b) {
+                if (b != 1) return;
                 applyEdit();
                 gDragSlider = id;
-                gDragRect   = f;
-            }
-        }, {"ドラッグ / ホイールで変更 (Shift で 10 ずつ)", "右クリック / Ctrl+クリックで数値を入力"});
-        h.wheel = [id](int dir) {
-            auto& op   = options()[static_cast<size_t>(id)];
-            int   step = hotkey::keyHeld(VK_SHIFT) ? 10 : 1;
-            int   v    = std::clamp(op.i + dir * step, op.min, op.max);
-            if (v != op.i) {
-                op.i = v;
-                saveConfig();
-            }
-        };
-        addHit({f.x + f.w, y, g.tw(label) + m::inner, m::frameH}, {}, tip);
+                gDragRect   = s;
+            }, {"ドラッグ / ホイールで変更 (Shift で 10 ずつ)", std::to_string(o.min) + " 〜 " + std::to_string(o.max)});
+            sh.wheel = wheel;
+        }
         break;
     }
     case Kind::List: {
-        Rect f{x, y, std::max(160.0f, right - x - g.tw(label) - m::inner - 8), m::frameH};
         bool editing = gEdit == id;
-        g.round(f, m::frameRounding, editing ? col::frameAct : hovered(f) ? col::frameHov : col::frame);
-        g.ring(f, m::frameRounding, col::border);
-        std::string shown = editing ? gEditText + "_" : o.keys;
-        while (shown.size() > 4 && g.tw(shown) > f.w - 2 * m::padX) shown = editing ? shown.substr(1) : shown.substr(0, shown.size() - 4) + "..";
-        g.text(f.x + m::padX, f.y + m::padY, shown, col::text);
-        g.text(f.x + f.w + m::inner, y + m::padY, label, col::text);
+        Rect f{ctlX, cy - m::ctlH / 2, avail, m::ctlH};
+        field(g, f, editing ? gEditText : o.keys, editing, "(空)");
         addHit(f, [id](int b) {
             if (b != 1 && b != 2) return;
             if (gEdit != id) applyEdit();
             gEdit     = id;
             gEditText = b == 2 ? std::string() : options()[static_cast<size_t>(id)].keys;
         }, {"クリックで編集 (Enter で確定)", "アイテム ID をカンマで区切って入力 (例: minecraft:firework_rocket)"});
-        addHit({f.x + f.w, y, g.tw(label) + m::inner, m::frameH}, {}, tip);
         break;
     }
     case Kind::Hotkey: {
-        float bw   = std::min(220.0f, std::max(120.0f, (right - x) * 0.4f));
-        Rect  b{x, y, bw, m::frameH};
-        int   conf = conflictCount(id);
-        auto  keys = prettyKeys(o.keys);
-        while (keys.size() > 4 && g.tw(keys) > bw - 2 * m::padX) keys = keys.substr(0, keys.size() - 4) + "..";
-        button(g, b, keys, col::button, conf ? col::warn : hotkey::parse(o.keys).empty() ? col::disabled : col::text);
-        g.text(b.x + b.w + m::inner, y + m::padY, label, col::text);
+        Rect b{ctlX, cy - m::ctlH / 2, std::min(avail, 260.0f), m::ctlH};
+        int  conf  = conflictCount(id);
+        bool unset = hotkey::parse(o.keys).empty();
+        button(g, b, prettyKeys(o.keys), Btn::Gray, conf ? col::conflict : unset ? col::btnFaint : col::btnText);
         std::vector<std::string> btip{"クリックで割り当て / 右クリックで解除"};
-        if (conf) btip.insert(btip.begin(), "重複相手: " + conflictWith(id));
+        if (conf) btip.insert(btip.begin(), "ほかのキーと重複: " + conflictWith(id));
         addHit(b, [id](int btn) {
             if (btn == 1) beginCapture(id);
             else if (btn == 2) {
@@ -1780,638 +1703,177 @@ void optionRow(G& g, float x, float y, float w, int id) {
                 saveConfig();
             }
         }, btip);
-        addHit({b.x + b.w, y, g.tw(label) + m::inner, m::frameH}, {}, tip);
+        if (conf) g.text(b.x + b.w + 10, cy - m::font / 2, "重複", col::warn);
         break;
     }
     }
 }
 
-// ---- pages ----
-void searchBox(G& g, Rect r, char const* hint) {
-    g.round(r, m::frameRounding, gSearchFocus ? col::frameAct : hovered(r) ? col::frameHov : col::frame);
-    g.ring(r, m::frameRounding, col::border);
-    if (gSearch.empty() && !gSearchFocus) g.text(r.x + m::padX, r.y + m::padY, hint, col::disabled);
-    else g.text(r.x + m::padX, r.y + m::padY, gSearch + (gSearchFocus ? "|" : ""), col::text);
-    addHit(r, [](int b) {
-        applyEdit();
-        gSearchFocus = true;
-        if (b == 2) {
-            gSearch.clear();
-            gScroll = 0;
-        }
-    });
-}
-
-void gearIcon(G& g, float cx, float cy, unsigned c) {
-    g.circle(cx, cy, 5.0f, 1.8f, c);
-    g.disc(cx, cy, 1.8f, c);
-    for (int s = 0; s < 8; ++s) {
-        float a = s * 3.14159265f / 4;
-        g.line(cx + std::cos(a) * 6, cy + std::sin(a) * 6, cx + std::cos(a) * 8, cy + std::sin(a) * 8, 1.8f, c);
-    }
-}
-void starIcon(G& g, float cx, float cy, bool filled, unsigned c) {
-    std::vector<std::pair<float, float>> pts;
-    for (int i = 0; i < 10; ++i) {
-        float r = i % 2 == 0 ? 8.0f : 3.6f;
-        float a = -3.14159265f * 0.5f + i * 3.14159265f / 5;
-        pts.emplace_back(cx + std::cos(a) * r, cy + std::sin(a) * r);
-    }
-    if (filled) {
-        g.poly(pts, c);
-    } else {
-        for (size_t i = 0; i < pts.size(); ++i) {
-            auto [ax, ay] = pts[i];
-            auto [bx, by] = pts[(i + 1) % pts.size()];
-            g.line(ax, ay, bx, by, 1.7f, c);
-        }
-    }
-}
-void cardIcon(G& g, Rect r, bool favorite, bool active) {
-    g.round(r, 5, hovered(r) ? col::buttonHov : active ? col::buttonAct : col::button);
-    float cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-    if (favorite) starIcon(g, cx, cy, active, col::text);
-    else gearIcon(g, cx, cy, col::text);
-}
-
-std::string moduleEn(Module const& md) {
-    static std::unordered_map<std::string, std::string> const m{
-        {"クラフト補助", "Crafting Features"},
-        {"大量クラフト", "Mass Craft"},
-        {"右クリックで1スタック分クラフト", "Right Click Crafting One Stack"},
-        {"ホイールで1個ずつ移動", "Scrolling Single"},
-        {"ホイールでスタック移動", "Scrolling Stacks"},
-        {"ホイールで同じアイテムを移動", "Scrolling Matching Stacks"},
-        {"ホイールで全部移動", "Scrolling Everything"},
-        {"ドラッグ・W/S 移動", "Drag & W/S Move"},
-        {"Shift+配置で同種を移動", "Shift Place Items"},
-        {"Shift+ドロップで同種を捨てる", "Shift Drop Items"},
-        {"ドロップキーで同種を捨てる", "Drop Key Drop Matching"},
-        {"村人交易", "Villager Trade Features"},
-        {"交易画面のホイール", "Scrolling Villager"},
-        {"自動取引", "Auto Villager Trade Favorites"},
-        {"コンテナ自動整理", "Auto Clean Container"},
-        {"コンテナ自動補充", "Auto Fill Container"},
-        {"Item Scroller 全体", "Mod Main Toggle"},
-        {"コンテナから自動補充", "Auto Restock Inventory"},
-        {"自動で食べる", "Auto Eat"},
-        {"ロケット花火で自動滑空", "Auto Firework Glide"},
-        {"スコアボードを短く表示", "Compact Scoreboard"},
-        {"前進し続ける", "Hold Forward"},
-        {"後退し続ける", "Hold Back"},
-        {"左に進み続ける", "Hold Left"},
-        {"右に進み続ける", "Hold Right"},
-        {"足元のブロックを守る", "Safe Step Protection"},
-        {"ポータルの枠を壊さない", "Prevent Breaking Adjacent Portal"},
-        {"ポータルの側面に置かない", "Prevent Placement On Portal Sides"},
-    };
-    auto it = m.find(md.name);
-    return it != m.end() ? it->second : std::string(md.name);
-}
-std::string moduleName(Module const& md) { return shownName(md.name, moduleEn(md)); }
-
-bool moduleOn(Module const& md) { return option(md.toggle).b; }
-void toggleModule(Module const& md) {
-    auto& o = option(md.toggle);
-    o.b     = !o.b;
-    saveConfig();
-}
-
-void drawModules(G& g, Rect c) {
-    auto const& mods = modules();
-    int         on   = 0;
-    for (auto const& md : mods) on += moduleOn(md) ? 1 : 0;
-    float y = c.y;
-    g.text(c.x, y, "機能", col::text);
-    g.text(c.x + g.tw("機能") + m::spX, y, std::to_string(on) + " / " + std::to_string(mods.size()) + " ON", col::disabled);
-    y += m::font + m::spY;
-    searchBox(g, {c.x, y, c.w, m::frameH}, "機能名・説明を検索");
-    y += m::frameH + m::spY + m::spY;
-
-    std::vector<size_t> list;
-    for (size_t i = 0; i < mods.size(); ++i) {
-        auto const& md = mods[i];
-        if (gCategory >= 0 && md.cat != gCategory) continue;
-        if (gFavOnly && !isFavorite(md)) continue;
-        if (!containsText(std::string(md.name) + " " + moduleEn(md) + " " + md.desc, gSearch)) {
-            bool any = false;
-            for (auto id : md.settings) any = any || optionMatches(option(id));
-            if (!any || gSearch.empty()) continue;
-        }
-        list.push_back(i);
-    }
-    std::stable_sort(list.begin(), list.end(), [&](size_t a, size_t b) { return isFavorite(mods[a]) > isFavorite(mods[b]); });
-    if (list.empty()) {
-        g.text(c.x, y, "条件に一致する機能はありません。", col::disabled);
-        return;
-    }
-
-    Rect  area{c.x, y, c.w, c.y + c.h - y};
-    float cardH = 176;
-    // the list needs a scrollbar when the rows do not fit
-    auto  columnsFor = [&](float avail) {
-        return std::min(3, std::max(1, static_cast<int>((avail + m::spX) / (260 + m::spX))));
-    };
-    int   cols = columnsFor(area.w);
-    int   rows = static_cast<int>((list.size() + cols - 1) / cols);
-    if (rows * (cardH + m::spY) - m::spY > area.h) {
-        cols = columnsFor(area.w - m::scrollbar - m::spX);
-        rows = static_cast<int>((list.size() + cols - 1) / cols);
-    }
-    std::vector<float> heights(static_cast<size_t>(rows), cardH + m::spY);
-    auto               ys    = listRows(g, area, heights, gScroll);
-    bool               bar   = gScrollAreas.back().track.w > 0;
-    float              avail = area.w - (bar ? m::scrollbar + m::spX : 0);
-    float              cw    = (avail - m::spX * (cols - 1)) / cols;
-
-    for (size_t vi = 0; vi < list.size(); ++vi) {
-        int   row = static_cast<int>(vi) / cols, column = static_cast<int>(vi) % cols;
-        float cy  = ys[static_cast<size_t>(row)];
-        if (cy < 0) continue;
-        size_t      mi = list[vi];
-        auto const& md = mods[mi];
-        Rect        card{area.x + column * (cw + m::spX), cy, cw, cardH};
-        g.round(card, m::childRounding, hovered(card) ? col::cardHov : col::childBg);
-        g.ring(card, m::childRounding, col::border);
-        float x = card.x + m::winPad, w = card.w - 2 * m::winPad, yy = card.y + m::winPad;
-        auto  title = g.wrap(moduleName(md), w);
-        for (size_t l = 0; l < title.size() && l < 2; ++l) g.text(x, yy + l * m::font, title[l], col::text);
-        yy += (m::font + m::spY) * 2 + 2 + m::spY;
-        g.text(x, yy, catName(md.cat), col::disabled);
-        yy += m::font + m::spY;
-        auto desc = g.wrap(md.desc, w);
-        for (size_t l = 0; l < desc.size() && l < 2; ++l) g.text(x, yy + l * m::font, desc[l], col::text);
-        yy += 41 + m::spY;
-        g.fill({card.x, yy, card.w, 1}, col::separator);
-        yy += 1 + m::spY;
-
-        // card body opens the details (added first: the controls on top win)
-        addHit(card, [mi](int b) {
-            if (b == 1) setPage(Modules, static_cast<int>(mi));
-        }, {md.desc});
-        Rect gear{x, yy, 30, 27};
-        cardIcon(g, gear, false, false);
-        addHit(gear, [mi](int b) {
-            if (b == 1) setPage(Modules, static_cast<int>(mi));
-        }, {"設定を開く"});
-        Rect star{x + 30 + m::spX, yy, 30, 27};
-        bool fav = isFavorite(md);
-        cardIcon(g, star, true, fav);
-        addHit(star, [mi](int b) {
-            if (b == 1) toggleFavorite(modules()[mi]);
-        }, {fav ? "お気に入りから外す" : "お気に入りに追加"});
-        bool on2 = moduleOn(md);
-        Rect onoff{card.x + card.w - m::winPad - 52 - 5, yy, 52, 27};
-        button(g, onoff, on2 ? "ON" : "OFF", on2 ? col::buttonAct : col::button);
-        addHit(onoff, [mi](int b) {
-            if (b == 1) toggleModule(modules()[mi]);
-        });
+// a row of choices, the chosen one green
+void choiceRow(G& g, Rect row, float ctlX, std::string const& label, std::vector<std::string> const& choices, int chosen,
+               std::function<void(int)> pick, std::string const& tip) {
+    g.fill(row, col::edge);
+    Rect body = inset(row, 1);
+    g.fill({body.x, body.y + body.h - 2, body.w, 2}, col::rowSide);
+    g.fill({body.x, body.y, body.w, body.h - 2}, hovered(row) ? col::rowHov : col::row);
+    float cy = body.y + (body.h - 2) / 2;
+    g.text(body.x + m::pad, cy - m::font / 2, label, col::text);
+    addHit({row.x, row.y, ctlX - row.x, row.h}, {}, {label, tip});
+    float x = ctlX;
+    for (int i = 0; i < static_cast<int>(choices.size()); ++i) {
+        Rect b{x, cy - m::ctlH / 2, buttonW(g, choices[static_cast<size_t>(i)]), m::ctlH};
+        button(g, b, choices[static_cast<size_t>(i)], i == chosen ? Btn::Green : Btn::Gray);
+        addHit(b, [pick, i](int btn) {
+            if (btn == 1) pick(i);
+        }, {tip});
+        x += b.w + m::gap;
     }
 }
 
-void drawDetail(G& g, Rect c) {
-    auto const& md = modules()[static_cast<size_t>(gDetail)];
-    float       y  = c.y;
-    std::string back = "< 機能一覧へ戻る";
-    Rect        bb{c.x, y, buttonW(g, back), m::frameH};
-    button(g, bb, back);
-    addHit(bb, [](int b) {
-        if (b == 1) setPage(Modules);
-    });
-    g.text(bb.x + bb.w + m::spX, y + m::padY, catName(md.cat), col::disabled);
-    y += m::frameH + m::spY;
-    g.fill({c.x, y, c.w, 1}, col::separator);
-    y += 1 + m::spY;
-    g.text(c.x, y, moduleName(md), col::accent);
-    y += m::font + m::spY;
-    for (auto const& l : g.wrap(md.desc, c.w)) {
-        g.text(c.x, y, l, col::disabled);
-        y += m::font;
-    }
-    y += m::spY + m::spY;
-
-    bool        on      = moduleOn(md);
-    std::string onLabel = on ? "ON (クリックでOFF)" : "OFF (クリックでON)";
-    Rect        ob{c.x, y, 190, 34};
-    button(g, ob, onLabel, on ? col::buttonAct : col::button);
-    size_t mi = static_cast<size_t>(gDetail);
-    addHit(ob, [mi](int b) {
-        if (b == 1) toggleModule(modules()[mi]);
-    });
-    bool fav = isFavorite(md);
-    Rect fb{c.x, y + 34 + m::spY, 150, 34};
-    if (c.w >= 190 + m::spX + 150) fb = {c.x + 190 + m::spX, y, 150, 34};
-    button(g, fb, fav ? "お気に入り済み" : "お気に入りに追加");
-    addHit(fb, [mi](int b) {
-        if (b == 1) toggleFavorite(modules()[mi]);
-    });
-    y = fb.y + 34 + m::spY;
-    std::string bind = md.toggleKey >= 0 ? prettyKeys(options()[static_cast<size_t>(md.toggleKey)].keys) : "なし";
-    g.text(c.x, y, "キー割り当て: " + bind, col::text);
-    y += m::font + m::spY;
-    separatorText(g, c.x, y, c.w, "機能設定");
-    y += m::frameH + m::spY;
-
-    if (md.settings.empty()) {
-        g.text(c.x, y, "この機能に追加の設定はありません。", col::disabled);
-        return;
-    }
-    Rect               area{c.x, y, c.w, c.y + c.h - y};
-    std::vector<float> heights;
-    for (auto id : md.settings) heights.push_back(optionRowHeight(option(id)));
-    auto  ys = listRows(g, area, heights, gScroll);
-    bool  bar = gScrollAreas.back().track.w > 0;
-    float w   = area.w - (bar ? m::scrollbar + m::spX : 0);
-    for (size_t i = 0; i < md.settings.size(); ++i) {
-        if (ys[i] >= 0) optionRow(g, area.x, ys[i], w, md.settings[i]);
-    }
-}
-
-int hotkeySection(int id) {
-    using namespace opt;
-    if (id >= tweakAutoEatKey) return 4;
-    switch (id) {
-    case openConfigGui:
-    case toggleModOnOff:
-    case autoCleanContainerToggle:
-    case autoFillContainerToggle:
-    case autoPutBackExistedItemToggle:
-    case autoVillagerTradeFavoritesToggle:
-        return 0;
-    case recipeView:
-    case storeRecipe:
-    case craftEverything:
-    case massCraft:
-    case moveCraftResults:
-    case throwCraftResults:
-    case dropAllMatching:
-    case villagerTradeFavorites:
-    case slotDebug:
-        return 1;
-    case modifierMoveEverything:
-    case modifierMoveMatching:
-    case modifierMoveStack:
-    case modifierToggleVillagerGlobalFavorite:
-        return 2;
-    default:
-        return 3;
-    }
-}
-char const* sectionName(int s) {
-    static char const* n[] = {"Item Scroller：機能ON/OFF・画面", "Item Scroller：画面内の操作", "修飾キー", "ドラッグ・W/S 移動", "AmaTweaks：機能ON/OFF"};
-    return n[s];
-}
-
-void drawKeys(G& g, Rect c) {
-    auto& all = options();
-    int   conflicts = 0;
+// options of the current tab that match the search
+std::vector<int> tabOptions() {
+    std::vector<int> ids;
+    int              t = tabs()[static_cast<size_t>(gTab)].tab;
+    if (t < 0) return ids;
+    auto const& all = options();
     for (int i = 0; i < static_cast<int>(all.size()); ++i) {
-        auto const& ci = gCombos[static_cast<size_t>(i)];
-        if (all[i].kind != Kind::Hotkey || ci.empty()) continue;
-        for (int j = i + 1; j < static_cast<int>(all.size()); ++j) {
-            if (all[j].kind == Kind::Hotkey && ci == gCombos[static_cast<size_t>(j)]) ++conflicts;
-        }
+        if (static_cast<int>(all[static_cast<size_t>(i)].tab) == t && optionMatches(all[static_cast<size_t>(i)])) ids.push_back(i);
     }
-    float y = c.y;
-    g.text(c.x, y, "キー割当", col::text);
-    g.text(c.x + g.tw("キー割当") + m::spX, y, "重複: " + std::to_string(conflicts), conflicts ? col::warn : col::text);
-    y += m::font + m::spY;
-    searchBox(g, {c.x, y, c.w, m::frameH}, "機能名・キーを検索");
-    y += m::frameH + m::spY;
-
-    float footer = m::frameH + m::spY;
-    Rect  box{c.x, y, c.w, c.y + c.h - footer - y};
-    g.round(box, m::childRounding, col::childBg);
-    g.ring(box, m::childRounding, col::border);
-    Rect inner{box.x + m::winPad, box.y + m::winPad, box.w - 2 * m::winPad, box.h - 2 * m::winPad};
-
-    // rows: section heading, table header, bindings
-    struct Row {
-        int kind; // 0 heading, 1 header, 2 binding
-        int value;
-    };
-    std::vector<Row>   rows;
-    std::vector<float> heights;
-    for (int s = 0; s < 5; ++s) {
-        std::vector<int> ids;
-        for (int i = 0; i < static_cast<int>(all.size()); ++i) {
-            if (all[i].kind != Kind::Hotkey || hotkeySection(i) != s) continue;
-            if (!gSearch.empty() && !optionMatches(all[i]) && !containsText(prettyKeys(all[i].keys), gSearch)) continue;
-            ids.push_back(i);
-        }
-        if (ids.empty()) continue;
-        rows.push_back({0, s});
-        heights.push_back(m::frameH + m::spY);
-        rows.push_back({1, s});
-        heights.push_back(m::frameH);
-        for (int id : ids) {
-            rows.push_back({2, id});
-            heights.push_back(m::font * 2 + 8 + (conflictCount(id) ? m::font : 0));
-        }
-    }
-    if (rows.empty()) {
-        g.text(inner.x, inner.y, "条件に一致する割当はありません。", col::disabled);
-    } else {
-        auto  ys  = listRows(g, inner, heights, gScroll);
-        bool  bar = gScrollAreas.back().track.w > 0;
-        float w   = inner.w - (bar ? m::scrollbar + m::spX : 0);
-        float ctl = buttonW(g, "割当") + buttonW(g, "解除") + buttonW(g, "初期化") + m::spX * 2;
-        float c0  = inner.x, c2 = inner.x + w - ctl - 4;
-        float c1  = c0 + (c2 - c0) * 0.55f;
-        for (size_t i = 0; i < rows.size(); ++i) {
-            float ry = ys[i];
-            if (ry < 0) continue;
-            auto const& r = rows[i];
-            if (r.kind == 0) {
-                separatorText(g, inner.x, ry, w, sectionName(r.value));
-            } else if (r.kind == 1) {
-                g.fill({inner.x, ry, w, m::frameH}, col::tableHead);
-                g.text(c0 + 4, ry + m::padY, "機能・使用場面", col::text);
-                g.text(c1 + 4, ry + m::padY, "現在キー", col::text);
-                g.text(c2 + 4, ry + m::padY, "変更", col::text);
-            } else {
-                int         id   = r.value;
-                auto const& o    = all[static_cast<size_t>(id)];
-                float       h    = heights[i];
-                g.fill({inner.x, ry + h - 1, w, 1}, col::tableLine);
-                g.text(c0 + 4, ry + 4, optLabel(o), col::text);
-                g.text(c0 + 4, ry + 4 + m::font, o.inGame ? "ゲーム操作中" : "所持品・収納画面", col::disabled);
-                if (int n = conflictCount(id)) {
-                    (void)n;
-                    g.text(c0 + 4, ry + 4 + m::font * 2, "重複相手: " + conflictWith(id), col::warn);
-                }
-                auto keys = prettyKeys(o.keys);
-                g.text(c1 + 4, ry + 4, keys, hotkey::parse(o.keys).empty() ? col::disabled : col::text);
-                addHit({c0, ry, c2 - c0, h}, {}, {o.name, o.comment});
-                float bx = c2 + 4, by = ry + 4;
-                for (auto [label, action] : {std::pair{"割当", 0}, std::pair{"解除", 1}, std::pair{"初期化", 2}}) {
-                    Rect b{bx, by, buttonW(g, label), m::frameH};
-                    button(g, b, label);
-                    addHit(b, [id, action](int btn) {
-                        if (btn != 1) return;
-                        auto& op = options()[static_cast<size_t>(id)];
-                        if (action == 0) beginCapture(id);
-                        else {
-                            if (action == 1) op.keys.clear();
-                            else op.keys = op.defKeys;
-                            saveConfig();
-                        }
-                    });
-                    bx += b.w + m::spX;
-                }
-            }
-        }
-    }
-    Rect rb{c.x, c.y + c.h - m::frameH, buttonW(g, "全割当を初期化"), m::frameH};
-    button(g, rb, "全割当を初期化");
-    addHit(rb, [](int b) {
-        if (b != 1) return;
-        for (auto& o : options()) {
-            if (o.kind == Kind::Hotkey) o.keys = o.defKeys;
-        }
-        saveConfig();
-    });
+    return ids;
 }
 
-void drawGeneral(G& g, Rect c) {
-    float y = c.y;
-    g.text(c.x, y, "一般設定", col::text);
-    y += m::font + m::spY;
-    {
-        g.text(c.x, y + m::padY, "名前の表示:", col::text);
-        float bx = c.x + g.tw("名前の表示:") + m::spX;
-        int   i  = 0;
-        for (auto const* label : {"日本語", "日本語 (English)", "English"}) {
-            Rect b{bx, y, buttonW(g, label), m::frameH};
-            button(g, b, label, gNameMode == i ? col::buttonAct : col::button);
-            addHit(b, [i](int btn) {
-                if (btn != 1) return;
-                gNameMode = i;
-                savePrefs();
-            }, {"機能名・設定名の表示 (検索はどれでもできます)"});
-            bx += b.w + m::spX;
-            ++i;
-        }
-        y += m::frameH + m::spY;
-    }
-    {
-        g.text(c.x, y + m::padY, "UIフォント:", col::text);
-        float bx = c.x + std::max(g.tw("UIフォント:"), g.tw("名前の表示:")) + m::spX;
-        int   i  = 0;
-        for (auto const* label : {"Noto Sans JP + Inter", "IBM Plex Sans", "Corporate Logo"}) {
-            Rect b{bx, y, buttonW(g, label), m::frameH};
-            button(g, b, label, ttf::gFontMode == i ? col::buttonAct : col::button);
-            addHit(b, [i](int btn) {
-                if (btn != 1) return;
-                ttf::setMode(i);
-                savePrefs();
-            }, {"Praxis と同じ UI フォント"});
-            bx += b.w + m::spX;
-            ++i;
-        }
-        y += m::frameH + m::spY;
-    }
-    searchBox(g, {c.x, y, c.w, m::frameH}, "設定名を検索 (modified で変更した項目)");
-    y += m::frameH + m::spY;
-    auto&              all = options();
-    std::vector<int>   rows; // option id, or -1 / -2 for the headings
-    std::vector<float> heights;
-    for (auto [kind, heading] : {std::pair{Kind::Bool, -1}, std::pair{Kind::Int, -2}}) {
-        bool any = false;
-        for (int i = 0; i < static_cast<int>(all.size()); ++i) {
-            if (all[i].tab != Tab::Generic || all[i].kind != kind || !optionMatches(all[i])) continue;
-            if (!any) {
-                rows.push_back(heading);
-                heights.push_back(m::frameH + m::spY);
-            }
-            any = true;
-            rows.push_back(i);
-            heights.push_back(kRowH);
-        }
-    }
-    if (rows.empty()) {
-        g.text(c.x, y, "条件に一致する設定はありません。", col::disabled);
+void drawList(G& g, Rect area) {
+    bool display = tabs()[static_cast<size_t>(gTab)].tab < 0;
+    auto ids     = tabOptions();
+    int  count   = display ? 1 : static_cast<int>(ids.size());
+    if (count == 0) {
+        g.text(area.x + m::pad, area.y + m::pad, "条件に一致する設定はありません。", col::sub);
         return;
     }
-    Rect  area{c.x, y, c.w, c.y + c.h - y};
-    auto  ys  = listRows(g, area, heights, gScroll);
-    bool  bar = gScrollAreas.back().track.w > 0;
-    float w   = area.w - (bar ? m::scrollbar + m::spX : 0);
-    for (size_t i = 0; i < rows.size(); ++i) {
-        if (ys[i] < 0) continue;
-        if (rows[i] < 0) separatorText(g, area.x, ys[i], w, rows[i] == -1 ? "オン / オフ" : "数値");
-        else optionRow(g, area.x, ys[i], w, rows[i]);
+    std::vector<float> heights(static_cast<size_t>(count), m::rowH + m::rowGap);
+    auto               ys  = listRows(g, area, heights, gScroll);
+    bool               bar = gScrollAreas.back().track.w > 0;
+    float              w   = area.w - (bar ? m::scrollbar + m::gap : 0);
+
+    // the value column starts after the longest name, as in malilib
+    float labelW = display ? g.tw("名前の表示") : 0;
+    for (int id : ids) labelW = std::max(labelW, g.tw(optLabel(options()[static_cast<size_t>(id)])));
+    float ctlX = area.x + std::clamp(labelW + 2 * m::pad + 12, 160.0f, w * 0.48f);
+
+    for (int i = 0; i < count; ++i) {
+        float y = ys[static_cast<size_t>(i)];
+        if (y < 0) continue;
+        Rect row{area.x, y, w, m::rowH};
+        if (display) {
+            choiceRow(g, row, ctlX, "名前の表示", {"日本語", "日本語 (English)", "English"}, gNameMode, [](int i2) {
+                gNameMode = i2;
+                savePrefs();
+            }, "設定名とタブの表示 (検索はどれでもできます)");
+        } else {
+            optionRow(g, row, ctlX, ids[static_cast<size_t>(i)]);
+        }
     }
 }
 
-void drawInfo(G& g, Rect c) {
-    float y = c.y;
-    g.text(c.x, y, "Item Scroller", col::text);
-    y += m::font + m::spY;
-    g.text(c.x, y, "Minecraft Bedrock 1.26.60 / LeviLamina 26.60 / v" ITEM_SCROLLER_VERSION, col::disabled);
-    y += m::font + m::spY;
-    g.text(c.x, y, "by Noyn", col::disabled);
-    y += m::font + m::spY;
-    g.fill({c.x, y, c.w, 1}, col::separator);
-    y += 1 + m::spY;
-    for (auto const* para : {
-             "masa さんの Java 版 Item Scroller (と TweakerMore の一部) を移植した設定画面です。プレイ中に I + C で開き、Esc で閉じます。",
-             "設定は mods/ItemScroller/config/itemscroller.json に保存されます。",
-         }) {
-        for (auto const& l : g.wrap(para, c.w)) {
-            g.text(c.x, y, l, col::text);
-            y += m::font;
+void drawWindow(G& g, float W, float H) {
+    g.fill({0, 0, W, H}, col::dim);
+    float maxW = std::max(320.0f, W - 24), maxH = std::max(240.0f, H - 24);
+    float ww   = std::clamp(W * 0.84f, std::min(760.0f, maxW), std::min(1280.0f, maxW));
+    float wh   = std::clamp(H * 0.86f, std::min(460.0f, maxH), maxH);
+    Rect  win{std::round((W - ww) / 2), std::round((H - wh) / 2), ww, wh};
+    g.fill(win, col::edge);
+    Rect body = inset(win, 2);
+    g.fill(body, col::panel);
+
+    // header: title in the middle, close on the right
+    Rect hd{body.x, body.y, body.w, m::headerH};
+    g.fill(hd, col::header);
+    g.fill({hd.x, hd.y + hd.h - 2, hd.w, 2}, col::edge);
+    std::string title = "Item Scroller";
+    std::string ver   = "v" ITEM_SCROLLER_VERSION;
+    float       tw    = g.tw(title) + 10 + g.tw(ver);
+    float       ty    = hd.y + (hd.h - 2 - m::font) / 2;
+    g.text(hd.x + (hd.w - tw) / 2, ty, title, col::text);
+    g.text(hd.x + (hd.w - tw) / 2 + g.tw(title) + 10, ty, ver, col::sub);
+    Rect cb{hd.x + hd.w - m::pad - 34, hd.y + (hd.h - 2 - 34) / 2, 34, 34};
+    button3d(g, cb, Btn::Gray, hovered(cb));
+    closeIcon(g, faceOf(cb), col::btnText);
+    addHit(cb, [](int b) {
+        if (b == 1) closeScreen();
+    }, {"閉じる (Esc)"});
+
+    // tabs (they wrap onto more lines when the window is narrow)
+    float x = body.x + m::pad, y = hd.y + hd.h + m::pad;
+    float right = body.x + body.w - m::pad;
+    for (int i = 0; i < static_cast<int>(tabs().size()); ++i) {
+        auto  name = tabName(tabs()[static_cast<size_t>(i)]);
+        float bw   = buttonW(g, name);
+        if (x + bw > right && x > body.x + m::pad) {
+            x = body.x + m::pad;
+            y += m::tabH + m::gap;
         }
-        y += m::spY;
+        Rect b{x, y, bw, m::tabH};
+        button(g, b, name, i == gTab ? Btn::Green : Btn::Gray);
+        addHit(b, [i](int btn) {
+            if (btn == 1) setTab(i);
+        });
+        x += bw + m::gap;
     }
+    y += m::tabH + m::pad;
+
+    // search
+    bool display = tabs()[static_cast<size_t>(gTab)].tab < 0;
+    if (!display) {
+        Rect s{body.x + m::pad, y, body.w - 2 * m::pad, m::ctlH + 2};
+        field(g, {s.x, s.y, s.w, s.h}, gSearch, gSearchFocus, "      設定名で検索 (modified で変更した項目)");
+        if (gSearch.empty() && !gSearchFocus) searchIcon(g, s.x + 10, s.y + (s.h - 14) / 2, col::faint);
+        addHit(s, [](int b) {
+            applyEdit();
+            gSearchFocus = true;
+            if (b == 2) {
+                gSearch.clear();
+                gScroll = 0;
+            }
+        });
+        y += s.h + m::pad;
+    }
+
+    g.fill({body.x, y - m::pad / 2 - 1, body.w, 2}, col::edge);
+    drawList(g, {body.x + m::pad, y + m::pad / 2, body.w - 2 * m::pad, body.y + body.h - m::pad - (y + m::pad / 2)});
 }
 
 void drawCaptureModal(G& g, float W, float H) {
     if (gCapture < 0) return;
-    g.fill({0, 0, W, H}, col::modalDim);
-    auto const& o     = options()[static_cast<size_t>(gCapture)];
-    std::string l1    = optLabel(o);
-    std::string l2    = "キー入力待ち / 押したキーを全部離すと確定 / Escで取消";
-    std::string l3    = gCaptureKeys.empty() ? std::string("入力: -") : "入力: " + [&] {
+    g.fill({0, 0, W, H}, col::dim);
+    auto const& o  = options()[static_cast<size_t>(gCapture)];
+    std::string l1 = optLabel(o);
+    std::string l2 = "割り当てるキーを押してください。全部離すと決定、Esc で取り消し";
+    std::string l3 = gCaptureKeys.empty() ? std::string("-") : [&] {
         hotkey::Combo cmb;
         cmb.keys = gCaptureKeys;
         return prettyKeys(hotkey::toStorage(cmb));
     }();
-    float w = std::max({g.tw(l1), g.tw(l2), g.tw(l3), g.tw("キーを割当")}) + 2 * m::winPad;
-    w       = std::max(w, 280.0f);
-    float h = m::frameH + m::winPad + 3 * (m::font + m::spY) + m::frameH + m::winPad;
+    float w = std::max({g.tw(l1), g.tw(l2), g.tw(l3)}) + 2 * 20 + 24;
+    w       = std::max(w, 360.0f);
+    float h = m::headerH + 20 + 3 * (m::font + 10) + m::ctlH + 20;
     Rect  r{std::round((W - w) / 2), std::round((H - h) / 2), w, h};
-    g.round(r, m::rounding, col::popup);
-    g.round({r.x, r.y, r.w, m::frameH}, m::rounding, col::titleBg, true, false);
-    g.ring(r, m::rounding, col::border);
-    g.text(r.x + m::padX + 4, r.y + m::padY, "キーを割当", col::text);
-    float y = r.y + m::frameH + m::winPad;
-    g.text(r.x + m::winPad, y, l1, col::text);
-    y += m::font + m::spY;
-    g.text(r.x + m::winPad, y, l2, col::text);
-    y += m::font + m::spY;
-    g.text(r.x + m::winPad, y, l3, col::accent);
-    y += m::font + m::spY;
-    gCaptureCancel = {r.x + m::winPad, y, buttonW(g, "取消"), m::frameH};
-    button(g, gCaptureCancel, "取消");
-}
-
-void drawWindow(G& g, float W, float H) {
-    // window: 78 % of the display, centered (ImGuiCond_Appearing)
-    float maxW = std::max(160.0f, W - 24), maxH = std::max(140.0f, H - 24);
-    float ww = std::clamp(W * 0.78f, std::min(720.0f, maxW), maxW);
-    float wh = std::clamp(H * 0.78f, std::min(440.0f, maxH), maxH);
-    Rect  win{std::round((W - ww) / 2), std::round((H - wh) / 2), ww, wh};
-    float titleH = m::frameH;
-
-    g.round(win, m::rounding, col::windowBg);
-    g.round({win.x, win.y, win.w, titleH}, m::rounding, col::titleBg, true, false);
-    g.ring(win, m::rounding, col::border);
-    g.text(win.x + m::padX + 4, win.y + m::padY, "Item Scroller", col::text);
-    // resize grip (bottom right, follows the rounded corner)
-    {
-        float s = std::floor(std::max(m::font * 1.35f, m::rounding + 1 + m::font * 0.2f));
-        float r = m::rounding, right = win.x + win.w - 1, bottom = win.y + win.h - 1;
-        for (float i = 0; i < s; i += 1) {
-            float y     = bottom - s + 1 + i;
-            float wdt   = i + 1; // the triangle widens towards the bottom
-            float d     = bottom - y;
-            float inset = d < r ? r - std::sqrt(std::max(0.0f, r * r - (r - d) * (r - d))) : 0.0f;
-            if (wdt - inset > 0) g.fill({right + 1 - wdt, y, wdt - inset, 1}, col::resizeGrip);
-        }
-    }
-
-    Rect inner{win.x + m::winPad, win.y + titleH + m::winPad, win.w - 2 * m::winPad, win.h - titleH - 2 * m::winPad};
-
-    // sidebar
-    float longest = 0;
-    for (auto const* l : {"機能", "キー割当", "一般設定", "情報"}) longest = std::max(longest, g.tw(l));
-    float labelW = longest + 2 * m::padX + 2 * m::winPad + m::scrollbar;
-    float sideW  = std::max(labelW, std::clamp(inner.w * 0.20f, 136.0f, 180.0f));
-    Rect  side{inner.x, inner.y, sideW, inner.h};
-    g.round(side, m::childRounding, col::childBg);
-    g.ring(side, m::childRounding, col::border);
-    float sx = side.x + m::winPad, sw = side.w - 2 * m::winPad, y = side.y + m::winPad;
-    g.text(sx, y, "ITEM", col::accent);
-    g.text(sx + g.tw("ITEM") + m::spX, y, "SCROLLER", col::disabled);
-    y += m::font + m::spY;
-    g.fill({side.x, y, side.w, 1}, col::separator);
-    y += 1 + m::spY;
-
-    auto pageButton = [&](Page page, char const* label) {
-        bool active = gPage == page;
-        Rect r{sx, y, sw, 31};
-        g.round(r, m::frameRounding, hovered(r) ? col::buttonHov : active ? col::headerAct : col::childBg);
-        g.ring(r, m::frameRounding, col::border);
-        g.text(r.x + (r.w - g.tw(label)) / 2, r.y + (r.h - m::font) / 2, label, col::text);
-        if (active) g.round({r.x + 2, r.y + 5, 3, r.h - 10}, 2, col::accent);
-        addHit(r, [page](int b) {
-            if (b == 1) setPage(page);
-        });
-        y += 31 + m::spY;
-    };
-    g.text(sx, y, "メイン", col::disabled);
-    y += m::font + m::spY;
-    pageButton(Modules, "機能");
-    y += m::spY;
-    g.text(sx, y, "設定", col::disabled);
-    y += m::font + m::spY;
-    pageButton(Keys, "キー割当");
-    pageButton(General, "一般設定");
-    pageButton(Info, "情報");
-
-    if (gPage == Modules && gDetail < 0) {
-        y += m::spY;
-        separatorText(g, sx, y, sw, "カテゴリ");
-        y += m::frameH + m::spY;
-        auto category = [&](int cat, char const* label) {
-            if (y + 31 > side.y + side.h - m::winPad) return;
-            Rect r{sx, y, sw, 31};
-            button(g, r, label, gCategory == cat ? col::buttonAct : col::button);
-            addHit(r, [cat](int b) {
-                if (b == 1) {
-                    gCategory = cat;
-                    gScroll   = 0;
-                }
-            });
-            y += 31 + m::spY;
-        };
-        category(-1, "すべて");
-        for (int ccat = 0; ccat < CatCount; ++ccat) category(ccat, catName(ccat));
-        y += m::spY;
-        if (y + m::frameH <= side.y + side.h - m::winPad) {
-            Rect box{sx, y, m::frameH, m::frameH};
-            Rect all{sx, y, m::frameH + m::inner + g.tw("お気に入りのみ"), m::frameH};
-            g.round(box, m::frameRounding, hovered(all) ? col::frameHov : col::frame);
-            g.ring(box, m::frameRounding, col::border);
-            if (gFavOnly) checkMark(g, box);
-            g.text(box.x + box.w + m::inner, y + m::padY, "お気に入りのみ", col::text);
-            addHit(all, [](int b) {
-                if (b == 1) {
-                    gFavOnly = !gFavOnly;
-                    gScroll  = 0;
-                }
-            });
-        }
-    }
-
-    // content (child without border: no padding)
-    Rect content{side.x + side.w + m::spX, inner.y, inner.x + inner.w - (side.x + side.w + m::spX), inner.h};
-    switch (gPage) {
-    case Modules:
-        if (gDetail >= 0) drawDetail(g, content);
-        else drawModules(g, content);
-        break;
-    case Keys:
-        drawKeys(g, content);
-        break;
-    case General:
-        drawGeneral(g, content);
-        break;
-    case Info:
-        drawInfo(g, content);
-        break;
-    }
+    g.fill(r, col::edge);
+    Rect body = inset(r, 2);
+    g.fill(body, col::panel);
+    Rect hd{body.x, body.y, body.w, m::headerH};
+    g.fill(hd, col::header);
+    g.fill({hd.x, hd.y + hd.h - 2, hd.w, 2}, col::edge);
+    std::string title = "キーの割り当て";
+    g.text(hd.x + (hd.w - g.tw(title)) / 2, hd.y + (hd.h - 2 - m::font) / 2, title, col::text);
+    float y = hd.y + hd.h + 20;
+    g.text(body.x + 20, y, l1, col::text);
+    y += m::font + 10;
+    g.text(body.x + 20, y, l2, col::sub);
+    y += m::font + 10;
+    g.text(body.x + 20, y, l3, col::green2);
+    y += m::font + 10;
+    gCaptureCancel = {body.x + body.w - 20 - buttonW(g, "キャンセル"), y, buttonW(g, "キャンセル"), m::ctlH};
+    button(g, gCaptureCancel, "キャンセル");
 }
 
 void handleKey(int vk) {
@@ -2430,7 +1892,6 @@ void handleKey(int vk) {
         }
         return;
     }
-    bool searchable = gPage != Info && !(gPage == Modules && gDetail >= 0);
     if (gSearchFocus) {
         if (vk == VK_ESCAPE || vk == VK_RETURN) {
             gSearchFocus = false;
@@ -2448,15 +1909,15 @@ void handleKey(int vk) {
         return;
     }
     if (vk == VK_ESCAPE) {
-        if (gPage == Modules && gDetail >= 0) setPage(Modules);
-        else closeScreen();
+        closeScreen();
         return;
     }
-    if (vk == VK_BACK && gPage == Modules && gDetail >= 0) {
-        setPage(Modules);
+    if (vk == VK_TAB) { // next tab (Shift: previous)
+        int n = static_cast<int>(tabs().size());
+        setTab((gTab + (hotkey::keyHeld(VK_SHIFT) ? n - 1 : 1)) % n);
         return;
     }
-    if (searchable) {
+    if (tabs()[static_cast<size_t>(gTab)].tab >= 0) {
         if (char c = toChar(vk); c && c != ' ') { // typing searches
             gSearchFocus = true;
             gSearch.push_back(c);
@@ -2466,7 +1927,7 @@ void handleKey(int vk) {
 }
 
 void drawConfig(Painter& p, float W, float H, float mx, float my) {
-    loadFavorites();
+
     loadPrefs();
     float k = gPx;
     G     g{p, k, 15.5f * k / 9.0f};
@@ -2476,16 +1937,10 @@ void drawConfig(Painter& p, float W, float H, float mx, float my) {
 
     // drags (with the current pointer)
     if (gDragSlider >= 0) {
-        auto& o       = options()[static_cast<size_t>(gDragSlider)];
-        float sliderW = gDragRect.w - 4;
-        int   range   = std::max(1, o.max - o.min);
-        float grab    = std::clamp(sliderW / (range + 1), m::grabMin, sliderW);
-        float t       = std::clamp((gMx - gDragRect.x - 2 - grab / 2) / std::max(1.0f, sliderW - grab), 0.0f, 1.0f);
-        int   v       = o.min + static_cast<int>(std::round(t * range));
-        if (v != o.i) {
-            o.i = v;
-            saveConfig();
-        }
+        auto& o     = options()[static_cast<size_t>(gDragSlider)];
+        int   range = std::max(1, o.max - o.min);
+        float t     = std::clamp((gMx - gDragRect.x - m::knobW / 2) / std::max(1.0f, gDragRect.w - m::knobW), 0.0f, 1.0f);
+        setInt(gDragSlider, o.min + static_cast<int>(std::round(t * range)));
     }
     if (gDragScrollPtr && gDragScrollMax > 0) {
         float t         = std::clamp((gMy - gDragTrack.y - gDragThumb / 2) / std::max(1.0f, gDragTrack.h - gDragThumb), 0.0f, 1.0f);
@@ -2676,7 +2131,7 @@ void render(ll::event::AfterUIRenderEvent& event, ContainerScreenController* act
             closeScreen();
             return;
         }
-        { // as Praxis does every frame while its window is shown
+        { // the cursor stays free while the screen is shown
             DWORD pid = 0;
             HWND  fg  = GetForegroundWindow();
             if (fg && GetWindowThreadProcessId(fg, &pid) && pid == GetCurrentProcessId() && !IsIconic(fg)) ClipCursor(nullptr);
@@ -2684,7 +2139,7 @@ void render(ll::event::AfterUIRenderEvent& event, ContainerScreenController* act
         if (!isTop) return;
         auto  pos = cursorInView(view);
         float px  = pos ? pos->first : -1, py = pos ? pos->second : -1;
-        // Praxis draws with a smooth TTF font: use the game's smooth font
+        // without the UI font: the game's smooth font
         bool drawn = false;
         try {
             auto&      game   = ui.mClient.getMinecraftGame_DEPRECATED();

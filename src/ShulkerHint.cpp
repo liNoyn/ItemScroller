@@ -347,11 +347,17 @@ LL_TYPE_INSTANCE_HOOK(
         if (!real) return;
         auto info = infoFor(*real);
         if (!info || !info->enabled) return;
+        bool wantMini = (info->allItemSame || info->allItemSameIgnoreNbt) && info->stack;
+        // The slot's textures were picked for the box before this call: content of
+        // another render type (an item in a block's slot) comes out as a white
+        // square there, so it is drawn with the overlay icons instead.
+        bool sameType = wantMini && InventoryItemRenderer::getRenderTypeFromItem(*info->stack) == mItemRenderType;
         if (recording.mPlaced) {
             auto const& box = *recording.mPlaced;
             // the hint is drawn over the screen once it has been drawn
             bool mixed = !info->allItemSameIgnoreNbt && !info->allItemSame;
             Mark m{box.x, box.y, box.scale, info, false, false, "", false}; // the icon itself is drawn below
+            m.mini = wantMini && !sameType;
             m.bar = (!mixed || on(opt::shulkerBoxItemContentHintShowBarOnMixed)) && 0 < info->fillRatio && info->fillRatio < 1;
             if (!info->allItemSame) {
                 m.text        = info->allItemSameIgnoreNbt ? "*" : "...";
@@ -363,7 +369,7 @@ LL_TYPE_INSTANCE_HOOK(
         // renderMiniItem: the game draws the content in this slot once more, smaller,
         // at the lower-left corner: the renderer's item and the owner's placement are
         // swapped for that call and put back afterwards.
-        if ((info->allItemSame || info->allItemSameIgnoreNbt) && info->stack) {
+        if (wantMini && sameType) {
             auto& o      = const_cast<InventoryItemRenderOwnerData&>(owner);
             float k      = num(opt::shulkerBoxItemContentHintScale) / 100.0f;
             float oldX   = o.mScreenAlignedX, oldY = o.mScreenAlignedY, oldScale = o.mScale;

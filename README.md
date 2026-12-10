@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.8.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.9.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -54,7 +54,7 @@ mods/
    ├─ manifest.json
    ├─ modmenu.json
    ├─ README.md
-   └─ fonts/          ← Fonts for the settings screen, with their license texts
+   └─ fonts/          ← The settings screen font (Noto Sans JP), with its license text
 ```
 
 4. Launch the game and it will load. Settings are created in `mods/ItemScroller/config/` on the first launch.
@@ -72,7 +72,7 @@ See [Using the Settings Screen](#using-the-settings-screen) for details.
 
 ## Moving Items
 
-Use these on inventory, chest, and other container screens. All keys can be changed under "Keybinds" in the settings screen.
+Use these on inventory, chest, and other container screens. All keys can be changed on the "Hotkeys" tab of the settings screen.
 
 ### Wheel (over a slot, with nothing on the cursor)
 
@@ -172,7 +172,7 @@ The recipe list appears to the left of the container. You can remember up to **1
 
 ## Automation (TweakerMore)
 
-Found under "Features" → the "Automation" category in the settings screen. **All of them are off by default.**
+Found on the "TweakerMore" tab of the settings screen. **All of them are off by default.**
 
 | Feature | Behaviour |
 |---|---|
@@ -199,7 +199,7 @@ Found under "Features" → the "Automation" category in the settings screen. **A
 
 ## AmaTweaks Features
 
-These port features from [pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks). They are under "Features" → the "AmaTweaks" category in the settings screen. **All of them are off by default**, and each one can have its own on/off toggle key.
+These port features from [pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks). They are on the "AmaTweaks" tab of the settings screen (their keys on "AmaTweaks Hotkeys"). **All of them are off by default**, and each one can have its own on/off toggle key.
 
 ### Auto Restock from Containers (`tweakAutoRestockInventory`, formerly `tweakAutoRestockHotbar`)
 
@@ -236,35 +236,25 @@ Right-clicking a chest, barrel, or shulker box restocks the listed items into yo
 
 ## Using the Settings Screen
 
-It has the same design as the [Praxis](https://github.com/rometet/praxis) settings screen.
+It has the layout of the Java Edition's settings screen (malilib), drawn in the look of Bedrock's new UI (OreUI).
 
 ### Screen Layout
 
 | Area | Contents |
 |---|---|
-| Left sidebar | Switches between the **Features** / **Keybinds** / **General Settings** / **Info** pages. On the Features page you can filter by category and by "favorites only". |
-| Features (card list) | A card for each feature. Toggle it with **ON / OFF** at the bottom-right, open its details with the gear icon or by clicking the card, and star it as a favorite (favorites sort to the top). |
-| Feature details | A large ON / OFF button, favorites, and that feature's detailed settings. |
-| Keybinds | A list of all hotkeys. Overlapping keys are shown in orange, with the other feature's name. |
-| General Settings | Name display (Japanese / Japanese (English) / English), UI font, and other settings. |
+| Tabs | **Generic** / **Toggles** / **Hotkeys** / **TweakerMore** / **AmaTweaks** / **AmaTweaks Hotkeys** (the same grouping as the Java Edition) and **Display**. Tab / Shift+Tab also switches them. |
+| Search box | Typing goes into the search box. Typing `modified` shows only changed items |
+| Setting rows | The name on the left, the value in the middle, and **Reset** on the right. Hover over a name to see its description. |
+| Display | Name display (Japanese / Japanese (English) / English) |
 
 ### Controls
 
 | Target | Control |
 |---|---|
-| Checkbox | Click to toggle |
-| Slider | Drag, or use the wheel (Shift: steps of 10). Right-click / Ctrl+click to enter a number directly |
-| Keybind | Click → press the key you want → release all keys to confirm. Esc cancels, right-click clears |
-| Reset | The button that appears to the right of a changed item restores its default value |
-| Search | Typing goes into the search box. Typing `modified` shows only changed items |
-
-### UI Fonts
-
-Choose from the same 3 fonts as Praxis under "General Settings".
-
-- **Noto Sans JP + Inter** (default, easy to read)
-- **IBM Plex Sans**
-- **Corporate Logo** (a bolder design)
+| Switch (on / off) | Click to toggle |
+| Number | Drag the slider, or use the wheel (Shift: steps of 10). Click the number box to type a value |
+| Keybind | Click → press the key you want → release all keys to confirm. Esc cancels, right-click clears. A key used by another setting is shown in red with "重複" (duplicate) |
+| Reset | Only active for changed items; restores the default value |
 
 ## Saved Files
 
@@ -275,8 +265,7 @@ Everything is saved under `mods/ItemScroller/config/`.
 | `itemscroller.json` | All settings (saved with the same grouping as the Java Edition) |
 | `recipes_<world name>.json` | Registered recipes (becomes `recipes.json` when shared across all worlds) |
 | `villager_data_<world name>.json` | Per-villager favorites and global favorites |
-| `ui_favorites.txt` | Features favorited in the settings screen |
-| `ui_settings.txt` | Name display and font choices |
+| `ui_settings.txt` | Name display |
 
 > If ModMenu is installed, you can also edit `itemscroller.json` from there.
 
@@ -296,7 +285,7 @@ These points differ from the Java Edition, to fit how Bedrock works.
 
 | Symptom | What to check |
 |---|---|
-| The settings screen does not open | Press I + C with no screen open. Check "Keybinds" to see whether another mod uses the same key. |
+| The settings screen does not open | Press I + C with no screen open. Check the "Hotkeys" tab to see whether another setting uses the same key (shown in red). |
 | Mass crafting stops partway | Check whether the C key is taken by another program. Change the key, or keep holding Ctrl + Alt. |
 | Items are not restocked | Check that you are holding the item you want to restock in a stack that is not full. Also check whether "only restock from shulker boxes" is on. |
 | Something behaves oddly | `logs/latest.log` contains entries starting with `[ItemScroller]`. Attach them when reporting a bug. |
@@ -318,11 +307,11 @@ xmake -y
 - [Item Scroller](https://github.com/maruohon/itemscroller) by masa: the Java Edition mod this ports — item moving, crafting, villager trading, and the settings themselves.
 - [TweakerMore](https://github.com/Fallen-Breath/tweakermore) by Fallen-Breath (LGPL-3.0): auto trade, auto clean/fill container, put back existed items, trade use display, and the shulker box content hint.
 - [AmaTweaks](https://github.com/pugur523/ama-tweaks) by pugur523 (MIT): auto restock, auto eat, auto glide, removing team colors, and the other features in the AmaTweaks category.
-- [Praxis](https://github.com/rometet/praxis) by rometet (GPL-3.0): the settings screen design — its companion GuiBridge, Dear ImGui's StyleColorsDark palette and 18 px metrics (`src/Overlay.cpp`), and the cursor handling in `src/Suppress.cpp`, which follows its StandaloneGuiHost.
+- [Praxis](https://github.com/rometet/praxis) by rometet (GPL-3.0): the cursor handling while the settings screen is open (`src/Suppress.cpp`), which follows its StandaloneGuiHost.
 - [LHolo](https://github.com/rometet/LHolo) by rometet (GPL-3.0): the client-only material grab behind auto restock without opening a container (`src/SilentRestock.cpp`, written anew here), and the render context that draws nothing while a screen is hidden (`src/Suppress.cpp`).
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake: how the "Use" button input is reproduced, and loading textures at runtime — strings are rasterized with GDI and uploaded as runtime textures the way Lamium uploads its images (`src/Overlay.cpp`).
 - [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
-- The bundled fonts in `fonts/`, all under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`): Corporate Logo ver3 (LOGOTYPE.JP / Source Han Sans), Noto Sans JP (Google), Inter (Rasmus Andersson), and IBM Plex Sans (IBM).
+- The bundled font in `fonts/`: Noto Sans JP (Google), under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`).
 
 ## License
 
