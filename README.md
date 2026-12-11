@@ -1,5 +1,5 @@
 <p align="left">
-  <a href="README.ja.md">日本語</a>
+  <a href="README.ja.md">日本語</a> &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 # Item Scroller for LeviLamina
