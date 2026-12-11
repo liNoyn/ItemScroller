@@ -1,0 +1,22 @@
+format = 4
+id = "github.com/liNoyn/ItemScroller"
+version = "0.9.0"
+
+[info]
+name = "ItemScroller"
+description = "ItemScroller for LeviLamina — unofficial port of masa's Item Scroller: move items, mass-craft, and automate trading."
+tags = ["utility"]
+logo = "https://raw.githubusercontent.com/liNoyn/ItemScroller/main/assets/icon.png"
+
+[[variants.""]]
+side = "client"
+platform = "win-x64"
+preserve = ["mods/ItemScroller/config/"]
+
+[variants."".deps]
+"github.com/LiteLDev/LeviLamina" = "26.60.*"
+
+[[variants."".assets]]
+type = "zip"
+urls = ["https://github.com/liNoyn/ItemScroller/releases/download/v{{version}}/ItemScroller-{{version}}.zip"]
+place = [{ src = "ItemScroller/", dest = "mods/ItemScroller/" }]
