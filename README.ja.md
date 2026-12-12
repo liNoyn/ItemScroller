@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.9.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.10.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -54,6 +54,7 @@ mods/
    ├─ manifest.json
    ├─ modmenu.json
    ├─ README.md
+   ├─ lang/           ← 設定画面などの各言語の文章
    └─ fonts/          ← 設定画面のフォント（Noto Sans JP）とライセンス文
 ```
 
@@ -66,13 +67,13 @@ mods/
 ゲーム中（画面を何も開いていないとき）に **I + C** を押すと設定画面が開きます。**Esc** で閉じます。
 
 - 機能ごとのオン / オフ、細かい設定、キーの割り当ては、すべてこの画面で変えられます。
-- 文字を打つとそのまま検索できます（日本語名・英語名のどちらでも見つかります）。
+- 文字を打つとそのまま検索できます（表示中の言語の名前と、英語の設定名のどちらでも見つかります）。
 
 詳しくは [設定画面の使い方](#設定画面の使い方) を見てください。
 
 ## アイテムの移動
 
-インベントリやチェストなどの画面で使います。キーはすべて設定画面の「ホットキー」タブで変更できます。
+インベントリやチェストなどの画面で使います。キーはすべて設定画面の「Item Scroller」→「ホットキー」で変更できます。
 
 ### ホイール（スロットの上で、カーソルに何も持っていないとき）
 
@@ -199,7 +200,7 @@ mods/
 
 ## AmaTweaks の機能
 
-[pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks) の機能を移植したものです。設定画面の「AmaTweaks」タブにあります（キーは「AmaTweaks ホットキー」タブ）。**どれも初期状態はオフ**で、それぞれに ON / OFF の切り替えキーを割り当てられます。
+[pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks) の機能を移植したものです。設定画面の「AmaTweaks」タブにあります。**どれも初期状態はオフ**で、それぞれに ON / OFF の切り替えキーを割り当てられます。
 
 ### コンテナから自動補充（`tweakAutoRestockInventory`、旧 `tweakAutoRestockHotbar`）
 
@@ -236,24 +237,33 @@ mods/
 
 ## 設定画面の使い方
 
-Java 版の設定画面（malilib）と同じ構成を、統合版の新しい UI（OreUI）の見た目で作っています。
+[MiniHUD](https://github.com/liNoyn/MiniHUD) と同じ画面です。Java 版の設定画面（malilib）の構成を、統合版の新しい UI（OreUI）の見た目で作っています。
 
 ### 画面の構成
 
 | 場所 | 内容 |
 |---|---|
-| タブ | **一般** / **トグル** / **ホットキー** / **TweakerMore** / **AmaTweaks** / **AmaTweaks ホットキー**（Java 版と同じ区分け）と **表示**。Tab / Shift+Tab でも切り替えられます。 |
+| 上のタブ | Mod ごとに分かれています：**Item Scroller** / **TweakerMore** / **AmaTweaks** |
+| 下のタブ | その Mod の中の区分け：**すべて** / **一般** / **トグル** / **ホットキー**（TweakerMore と AmaTweaks のキーは、各トグルと同じ行にあります）。Tab / Shift+Tab でも切り替えられます。 |
 | 検索欄 | 文字を打つと検索欄に入ります。`modified` と打つと変更した項目だけを表示 |
 | 設定の行 | 左に設定名、中央に値、右に **リセット**。名前にカーソルを合わせると説明が出ます。 |
-| 表示 | 名前の表示（日本語 / 日本語 (English) / English） |
+
+### 言語
+
+「Item Scroller」→「一般」→ **言語** で選びます。設定画面とプレイ中のメッセージに、すぐ反映されます。
+
+**自動 (ゲーム)** / **English** / **日本語** / **简体中文** / **繁體中文** / **한국어**
+
+「自動」はゲームの言語に合わせます（どれにも当てはまらないときは英語）。
 
 ### 操作
 
 | 対象 | 操作 |
 |---|---|
 | スイッチ（オン / オフ） | クリックで切り替え |
-| 数値 | スライダーをドラッグ、またはホイール（Shift で 10 ずつ）。数値の欄をクリックすると直接入力 |
-| キーの割り当て | クリック → 割り当てたいキーを押す → 全部離すと確定。Esc で取り消し、右クリックで解除。ほかと重なっているキーは赤字で「重複」と表示 |
+| 数値 | スライダーをドラッグ、またはホイール（Shift で 10 ずつ）。数値の欄をクリックすると直接入力（Enter で確定） |
+| 文字（リスト） | クリックで編集、Enter で確定、Esc で取り消し、右クリックで空にします。Ctrl+A / C / X / V も使えます |
+| キーの割り当て | クリック → 割り当てたいキーを押す → 全部離すと確定。Esc で取り消し、右クリックで解除。ほかと重なっているキーは赤字になり、カーソルを合わせると相手の設定名が出ます |
 | リセット | 変更した項目だけ押せます。初期値に戻します |
 
 ## 保存されるファイル
@@ -265,7 +275,6 @@ Java 版の設定画面（malilib）と同じ構成を、統合版の新しい U
 | `itemscroller.json` | すべての設定（Java 版と同じ区分けで保存） |
 | `recipes_<ワールド名>.json` | 登録したレシピ（全ワールド共通にすると `recipes.json`） |
 | `villager_data_<ワールド名>.json` | 村人ごとのお気に入りと全体お気に入り |
-| `ui_settings.txt` | 名前の表示 |
 
 > ModMenu を入れていれば、そこからも `itemscroller.json` を編集できます。
 
@@ -285,7 +294,7 @@ Bedrock の仕組みに合わせて、次の点が Java 版と異なります。
 
 | 症状 | 確認すること |
 |---|---|
-| 設定画面が開かない | 何も画面を開いていない状態で I + C を押してください。ほかの設定と同じキーになっていないか、「ホットキー」タブで確認してください（重複は赤字で表示されます）。 |
+| 設定画面が開かない | 何も画面を開いていない状態で I + C を押してください。ほかの設定と同じキーになっていないか、「Item Scroller」→「ホットキー」で確認してください（重複は赤字で表示されます）。 |
 | 大量クラフトが途中で止まる | C キーがほかのソフトに取られていないか確認してください。キーを変えるか、Ctrl + Alt を押し続けてください。 |
 | 自動補充されない | 補充したいアイテムを、満タンでない状態で手持ちに持っているか確認してください。「シュルカーボックスのときだけ補充」がオンになっていないかも確認してください。 |
 | 動作がおかしい | `logs/latest.log` に `[ItemScroller]` で始まる記録が残ります。不具合を報告するときに添えてください。 |
@@ -299,7 +308,7 @@ xmake f -a x64 -m release -p windows --target_type=client -y
 xmake -y
 ```
 
-`bin/ItemScroller/` に `ItemScroller.dll`・`manifest.json`・`modmenu.json` と `fonts/` が出力されます。
+`bin/ItemScroller/` に `ItemScroller.dll`・`manifest.json`・`modmenu.json` と `lang/`・`fonts/` が出力されます。
 
 ## 謝辞
 
@@ -311,6 +320,7 @@ xmake -y
 - [LHolo](https://github.com/rometet/LHolo) by rometet（GPL-3.0）：画面を開かずにコンテナからアイテムを取る仕組み。自動補充の裏側となるクライアント専用の取得処理（`src/SilentRestock.cpp`、独自に実装）と、画面を隠す間の描画しないレンダーコンテキスト（`src/Suppress.cpp`）。
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake：「使う」ボタンの入力を再現する方法と、実行時テクスチャの読み込み。文字列を GDI でラスタライズし、Lamium の画像と同様に実行時テクスチャとしてアップロードする（`src/Overlay.cpp`）。
 - [ModMenu](https://github.com/liNoyn/ModMenu)（LGPL-3.0）：`modmenu.json` を同梱し、ModMenu からゲーム内で `itemscroller.json` を編集できる。
+- `lang/` の文章：一部は [Item Scroller](https://github.com/sakura-ryoko/itemscroller)（sakura-ryoko、LGPL-3.0）と TweakerMore（LGPL-3.0）の翻訳をもとにしています。
 - `fonts/` に同梱するフォント：Noto Sans JP（Google）、**SIL Open Font License 1.1**（`assets/fonts/THIRD_PARTY_FONTS.md` を参照）。
 
 ## ライセンス

@@ -13,6 +13,7 @@
 #include "Config.h"
 #include "Crafting.h"
 #include "Hotkey.h"
+#include "Lang.h"
 #include "Inv.h"
 #include "Overlay.h"
 #include "Movement.h"
@@ -400,6 +401,11 @@ void slotDebug(Ctx& ctx, Slot const& hovered) {
     ItemScrollerMod::getInstance().getSelf().getLogger().info("{}", msg);
 }
 
+// green "ON" / red "OFF"
+std::string onOff(bool on) {
+    return (on ? "\xC2\xA7" "a" : "\xC2\xA7" "c") + lang::tr(on ? "itemscroller.message.on" : "itemscroller.message.off") + "\xC2\xA7" "r";
+}
+
 void handleAction(Ctx& ctx, opt::Id action, Slot const& hovered) {
     switch (action) {
     case opt::toggleModOnOff: {
@@ -407,7 +413,7 @@ void handleAction(Ctx& ctx, opt::Id action, Slot const& hovered) {
         o.b     = !o.b;
         saveConfig();
         // itemscroller.message.toggled_mod_on / _off (InfoUtils.printActionbarMessage)
-        tweaks::actionbar(o.b ? "Toggled all Item Scroller functionality \xC2\xA7" "aON" : "Toggled all Item Scroller functionality \xC2\xA7" "cOFF");
+        tweaks::actionbar(lang::tr("itemscroller.message.toggled_mod", {onOff(o.b)}));
         break;
     }
     case opt::craftEverything:
@@ -482,7 +488,7 @@ void applyToggles() {
         auto& o = option(kToggles[i].second);
         o.b     = !o.b;
         // malilib InfoUtils.printBooleanConfigToggleMessage: "Toggled %s %s" with the pretty name
-        tweaks::actionbar(std::string("Toggled ") + tweaks::prettyName(kToggles[i].second) + (o.b ? " \xC2\xA7" "aON\xC2\xA7" "r" : " \xC2\xA7" "cOFF\xC2\xA7" "r"));
+        tweaks::actionbar(lang::tr("itemscroller.message.toggled", {tweaks::prettyName(kToggles[i].second), onOff(o.b)}));
     }
     saveConfig();
 }
@@ -839,6 +845,7 @@ void onKey(ll::event::KeyInputEvent& ev) {
 
 void onRender(ll::event::AfterUIRenderEvent& ev) {
     try {
+        lang::refresh(option(opt::language).keys);
         applyToggles();
         overlay::render(ev, gScreenOpen ? gActive : nullptr, gQueued);
     } catch (...) {}

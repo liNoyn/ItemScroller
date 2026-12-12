@@ -11,7 +11,7 @@ namespace item_scroller {
 // The option set of the Java Item Scroller (pre-rewrite 1.20.x), same names,
 // defaults, ranges and comments, grouped in the same three GUI tabs.
 enum class Tab { Generic, Toggles, Hotkeys, TweakerMore, AmaTweaks, AmaHotkeys };
-enum class Kind { Bool, Int, Hotkey, List }; // List: comma separated strings in Option::keys
+enum class Kind { Bool, Int, Hotkey, List, Language }; // Language: a code in Option::keys; List: comma separated strings in Option::keys
 
 namespace opt {
 enum Id : int {
@@ -19,6 +19,7 @@ enum Id : int {
     carpetCtrlQCraftingEnabledOnServer,
     clientCraftingFixOn1_12,
     craftingRenderRecipeItems,
+    language,
     massCraftInhibitMidUpdates,
     massCraftInterval,
     massCraftIterations,

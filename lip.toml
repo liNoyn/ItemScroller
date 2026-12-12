@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/liNoyn/ItemScroller"
-version = "0.9.0"
+version = "0.10.0"
 
 [info]
 name = "ItemScroller"

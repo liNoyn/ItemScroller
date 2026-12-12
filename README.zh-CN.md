@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.9.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.10.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -54,6 +54,7 @@ mods/
    ├─ manifest.json
    ├─ modmenu.json
    ├─ README.md
+   ├─ lang/           ← 设置界面等的各语言文本
    └─ fonts/          ← 设置界面的字体（Noto Sans JP），附带许可证文本
 ```
 
@@ -66,13 +67,13 @@ mods/
 游玩中（没有打开任何界面时）按 **I + C** 打开设置界面。按 **Esc** 关闭。
 
 - 每个功能的开关、详细设置与按键绑定都可以在此界面更改。
-- 输入即搜索（同时匹配日语与英语名称）。
+- 输入即搜索（同时匹配当前显示语言的名称与英语选项名）。
 
 详情见[使用设置界面](#使用设置界面)。
 
 ## 移动物品
 
-在物品栏、箱子等容器界面中使用。所有按键都可以在设置界面的「Hotkeys」标签页更改。
+在物品栏、箱子等容器界面中使用。所有按键都可以在设置界面的「Item Scroller」→「快捷键」更改。
 
 ### 滚轮（在格子上、光标上没有物品时）
 
@@ -199,7 +200,7 @@ mods/
 
 ## AmaTweaks 功能
 
-移植自 [pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks) 的功能。位于设置界面的「AmaTweaks」标签页（按键在「AmaTweaks Hotkeys」）。**全部默认关闭**，每个功能都可以设置自己的开关按键。
+移植自 [pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks) 的功能。位于设置界面的「AmaTweaks」标签页。**全部默认关闭**，每个功能都可以设置自己的开关按键。
 
 ### 从容器自动补货 (`tweakAutoRestockInventory`，原 `tweakAutoRestockHotbar`)
 
@@ -236,25 +237,34 @@ mods/
 
 ## 使用设置界面
 
-采用 Java 版设置界面（malilib）的布局，以基岩版新 UI（OreUI）的外观绘制。
+与 [MiniHUD](https://github.com/liNoyn/MiniHUD) 的界面相同：采用 Java 版设置界面（malilib）的布局，以基岩版新 UI（OreUI）的外观绘制。
 
 ### 界面布局
 
 | 区域 | 内容 |
 |---|---|
-| 标签页 | **Generic** / **Toggles** / **Hotkeys** / **TweakerMore** / **AmaTweaks** / **AmaTweaks Hotkeys**（与 Java 版相同的分组）以及 **Display**。Tab / Shift+Tab 也可切换。 |
+| 上排标签页 | 每个模组一个：**Item Scroller** / **TweakerMore** / **AmaTweaks** |
+| 下排标签页 | 该模组内的分组：**全部** / **通用** / **功能开关** / **快捷键**（TweakerMore 与 AmaTweaks 的按键位于各开关所在的行）。Tab / Shift+Tab 也可切换。 |
 | 搜索框 | 输入进入搜索框。输入 `modified` 只显示已更改的项目 |
-| 设置行 | 左侧为名称，中间为值，右侧为 **Reset**。将光标悬停在名称上可查看说明。 |
-| Display | 名称显示（日本語 / 日本語（English）/ English） |
+| 设置行 | 左侧为名称，中间为值，右侧为 **重置**。将光标悬停在名称上可查看说明。 |
+
+### 语言
+
+在「Item Scroller」→「通用」→ **语言** 中选择，立即应用到设置界面与游玩中的消息。
+
+**自动（游戏）** / **English** / **日本語** / **简体中文** / **繁體中文** / **한국어**
+
+「自动」跟随游戏语言（不属于以上语言时为英语）。
 
 ### 操作
 
 | 对象 | 操作 |
 |---|---|
 | 开关（开 / 关） | 点击切换 |
-| 数值 | 拖动滑杆，或使用滚轮（Shift：以 10 为步进）。点击数值框可输入数值 |
-| 按键绑定 | 点击 → 按下想要的按键 → 松开所有按键确认。Esc 取消，右键点击清除。被其他设置使用的按键以红色显示并标注「重複」（重复） |
-| Reset | 仅对已更改的项目有效；恢复默认值 |
+| 数值 | 拖动滑杆，或使用滚轮（Shift：以 10 为步进）。点击数值框可输入数值（Enter 确认） |
+| 文本（列表） | 点击编辑，Enter 确认，Esc 取消，右键点击清空。支持 Ctrl+A / C / X / V |
+| 按键绑定 | 点击 → 按下想要的按键 → 松开所有按键确认。Esc 取消，右键点击清除。被其他设置使用的按键以红色显示，悬停可查看是哪个设置 |
+| 重置 | 仅对已更改的项目有效；恢复默认值 |
 
 ## 保存的文件
 
@@ -265,7 +275,6 @@ mods/
 | `itemscroller.json` | 全部设置（以与 Java 版相同的分组保存） |
 | `recipes_<world name>.json` | 登记的配方（在所有世界共享时为 `recipes.json`） |
 | `villager_data_<world name>.json` | 每个村民的收藏与全局收藏 |
-| `ui_settings.txt` | 名称显示 |
 
 > 如果安装了 ModMenu，也可以从那里编辑 `itemscroller.json`。
 
@@ -285,7 +294,7 @@ mods/
 
 | 现象 | 检查事项 |
 |---|---|
-| 设置界面打不开 | 在没有打开任何界面时按 I + C。查看「Hotkeys」标签页，确认是否有其他设置使用同一按键（以红色显示）。 |
+| 设置界面打不开 | 在没有打开任何界面时按 I + C。查看「Item Scroller」→「快捷键」，确认是否有其他设置使用同一按键（以红色显示）。 |
 | 大量合成中途停止 | 检查 C 键是否被其他程序占用。更改按键，或继续按住 Ctrl + Alt。 |
 | 物品没有补货 | 确认手上拿着想补货的物品，且该组未满。也要检查「仅从潜影盒补货」是否开启。 |
 | 行为异常 | `logs/latest.log` 中有以 `[ItemScroller]` 开头的条目。报告 bug 时请附上。 |
@@ -299,7 +308,7 @@ xmake f -a x64 -m release -p windows --target_type=client -y
 xmake -y
 ```
 
-`ItemScroller.dll`、`manifest.json`、`modmenu.json` 与 `fonts/` 输出到 `bin/ItemScroller/`。
+`ItemScroller.dll`、`manifest.json`、`modmenu.json`、`lang/` 与 `fonts/` 输出到 `bin/ItemScroller/`。
 
 ## 致谢
 
@@ -311,6 +320,7 @@ xmake -y
 - [LHolo](https://github.com/rometet/LHolo) by rometet (GPL-3.0)：不打开容器的自动补货背后的仅客户端材质获取（`src/SilentRestock.cpp`，在此重新编写），以及界面隐藏时不绘制任何内容的渲染上下文（`src/Suppress.cpp`）。
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake：「使用」按钮输入的再现方式，以及运行时加载纹理——字符串用 GDI 光栅化，并以 Lamium 上传图片的方式作为运行时纹理上传（`src/Overlay.cpp`）。
 - [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0)：附带 `modmenu.json`，使 ModMenu 能在游戏内编辑 `itemscroller.json`。
+- `lang/` 中的文本：部分基于 [Item Scroller](https://github.com/sakura-ryoko/itemscroller)（sakura-ryoko，LGPL-3.0）与 TweakerMore（LGPL-3.0）的翻译。
 - `fonts/` 中的附带字体：Noto Sans JP（Google），采用 **SIL Open Font License 1.1**（见 `assets/fonts/THIRD_PARTY_FONTS.md`）。
 
 ## 许可证

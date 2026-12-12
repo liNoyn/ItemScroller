@@ -3,6 +3,7 @@
 
 #include "Trading.h"
 
+#include "Lang.h"
 #include "Config.h"
 #include "Suppress.h"
 #include "Tweaks.h"
@@ -765,11 +766,11 @@ void autoTrade(Ctx& ctx) {
         );
         auto favs = offers ? favoritesFor(ctx, *offers) : Favorites{};
         if (favs.indices.empty()) {
-            tweaks::actionbar(screenTitle() + " doesn't have any favorite trades");
+            tweaks::actionbar(lang::tr("itemscroller.message.no_favorite", {screenTitle()}));
             gAuto = Auto::Closing;
             return;
         }
-        tweaks::actionbar("Auto Villager Trade Favorites is triggered for " + screenTitle());
+        tweaks::actionbar(lang::tr("itemscroller.message.trade_triggered", {screenTitle()}));
         tradeAllFavorites(ctx);
         gAuto = Auto::Trading;
         return;

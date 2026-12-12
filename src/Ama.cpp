@@ -1,6 +1,7 @@
 #include "Ama.h"
 
 #include "Config.h"
+#include "Lang.h"
 #include "Inv.h"
 #include "SilentRestock.h"
 #include "Tweaks.h"
@@ -497,25 +498,25 @@ bool portalBreakAllowed(std::string const& block) {
 }
 
 long long gLastBreakMessage = 0;
-void breakMessage(char const* text) {
+void breakMessage(opt::Id by) {
     auto now = GetTickCount64();
     if (now - gLastBreakMessage < 500) return; // the break is retried every tick
     gLastBreakMessage = now;
-    tweaks::actionbar(std::string("\xC2\xA7" "c") + text + "\xC2\xA7" "r");
+    tweaks::actionbar("\xC2\xA7" "c" + lang::tr("itemscroller.message.break_restricted", {tweaks::prettyName(by)}) + "\xC2\xA7" "r");
 }
 
 bool breakRefused(Player& player, BlockPos const& pos) {
     try {
         if (!on(opt::modMainToggle) || !isLocal(player)) return false;
         if (safeStepRefuses(player, pos)) {
-            breakMessage("breaking restricted by tweakSafeStepProtection");
+            breakMessage(opt::tweakSafeStepProtection);
             return true;
         }
         if (on(opt::tweakPreventBreakingAdjacentPortal)) {
             auto client = ll::service::getClientInstance();
             auto* region = client ? client->getRegion() : nullptr;
             if (region && !isPortal(*region, pos) && adjacentPortal(*region, pos) && !portalBreakAllowed(blockName(*region, pos))) {
-                breakMessage("breaking restricted by tweakPreventBreakingAdjacentToPortal");
+                breakMessage(opt::tweakPreventBreakingAdjacentPortal);
                 return true;
             }
         }
@@ -555,7 +556,7 @@ bool placeRefused(Player& player, ItemStack const& item, BlockPos const& pos, uc
                 || (isPortal(*r, offset(p, 1, 0, 0)) && portalAlongX(*r, offset(p, 1, 0, 0)))
                 || (isPortal(*r, offset(p, -1, 0, 0)) && portalAlongX(*r, offset(p, -1, 0, 0)))
                 || isPortal(*r, offset(p, 0, 1, 0)) || isPortal(*r, offset(p, 0, -1, 0));
-        if (hit) tweaks::actionbar("\xC2\xA7" "cplacement restricted by tweakPreventPlacementOnPortalSides\xC2\xA7" "r");
+        if (hit) tweaks::actionbar("\xC2\xA7" "c" + lang::tr("itemscroller.message.place_restricted", {tweaks::prettyName(opt::tweakPreventPlacementOnPortalSides)}) + "\xC2\xA7" "r");
         return hit;
     } catch (...) {
         return false;

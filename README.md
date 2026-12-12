@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.9.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.10.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -54,6 +54,7 @@ mods/
    ├─ manifest.json
    ├─ modmenu.json
    ├─ README.md
+   ├─ lang/           ← The texts of the settings screen in each language
    └─ fonts/          ← The settings screen font (Noto Sans JP), with its license text
 ```
 
@@ -66,13 +67,13 @@ mods/
 While playing (with no screen open), press **I + C** to open the settings screen. Press **Esc** to close it.
 
 - Each feature's on/off switch, detailed settings, and keybinds can all be changed from this screen.
-- Typing searches as you type (matches both Japanese and English names).
+- Typing searches as you type (matches the name in the display language and the English option name).
 
 See [Using the Settings Screen](#using-the-settings-screen) for details.
 
 ## Moving Items
 
-Use these on inventory, chest, and other container screens. All keys can be changed on the "Hotkeys" tab of the settings screen.
+Use these on inventory, chest, and other container screens. All keys can be changed under "Item Scroller" → "Hotkeys" in the settings screen.
 
 ### Wheel (over a slot, with nothing on the cursor)
 
@@ -199,7 +200,7 @@ Found on the "TweakerMore" tab of the settings screen. **All of them are off by 
 
 ## AmaTweaks Features
 
-These port features from [pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks). They are on the "AmaTweaks" tab of the settings screen (their keys on "AmaTweaks Hotkeys"). **All of them are off by default**, and each one can have its own on/off toggle key.
+These port features from [pugur523/ama-tweaks](https://github.com/pugur523/ama-tweaks). They are on the "AmaTweaks" tab of the settings screen. **All of them are off by default**, and each one can have its own on/off toggle key.
 
 ### Auto Restock from Containers (`tweakAutoRestockInventory`, formerly `tweakAutoRestockHotbar`)
 
@@ -236,24 +237,33 @@ Right-clicking a chest, barrel, or shulker box restocks the listed items into yo
 
 ## Using the Settings Screen
 
-It has the layout of the Java Edition's settings screen (malilib), drawn in the look of Bedrock's new UI (OreUI).
+It is the same screen as [MiniHUD](https://github.com/liNoyn/MiniHUD)'s: the layout of the Java Edition's settings screen (malilib), drawn in the look of Bedrock's new UI (OreUI).
 
 ### Screen Layout
 
 | Area | Contents |
 |---|---|
-| Tabs | **Generic** / **Toggles** / **Hotkeys** / **TweakerMore** / **AmaTweaks** / **AmaTweaks Hotkeys** (the same grouping as the Java Edition) and **Display**. Tab / Shift+Tab also switches them. |
+| Upper tabs | One per mod: **Item Scroller** / **TweakerMore** / **AmaTweaks** |
+| Lower tabs | The parts of that mod: **All** / **Generic** / **Toggles** / **Hotkeys** (TweakerMore and AmaTweaks have their keys in the row of each toggle). Tab / Shift+Tab also switches them. |
 | Search box | Typing goes into the search box. Typing `modified` shows only changed items |
 | Setting rows | The name on the left, the value in the middle, and **Reset** on the right. Hover over a name to see its description. |
-| Display | Name display (Japanese / Japanese (English) / English) |
+
+### Language
+
+Choose it under "Item Scroller" → "Generic" → **Language**. It applies right away, to the settings screen and to the messages shown while playing.
+
+**Auto (game)** / **English** / **日本語** / **简体中文** / **繁體中文** / **한국어**
+
+"Auto" follows the game's language (English when it is none of these).
 
 ### Controls
 
 | Target | Control |
 |---|---|
 | Switch (on / off) | Click to toggle |
-| Number | Drag the slider, or use the wheel (Shift: steps of 10). Click the number box to type a value |
-| Keybind | Click → press the key you want → release all keys to confirm. Esc cancels, right-click clears. A key used by another setting is shown in red with "重複" (duplicate) |
+| Number | Drag the slider, or use the wheel (Shift: steps of 10). Click the number box to type a value (Enter applies it) |
+| Text (lists) | Click to edit, Enter to apply, Esc to cancel, right-click to clear. Ctrl+A / C / X / V work |
+| Keybind | Click → press the key you want → release all keys to confirm. Esc cancels, right-click clears. A key used by another setting is shown in red; hover over it to see which one |
 | Reset | Only active for changed items; restores the default value |
 
 ## Saved Files
@@ -265,7 +275,6 @@ Everything is saved under `mods/ItemScroller/config/`.
 | `itemscroller.json` | All settings (saved with the same grouping as the Java Edition) |
 | `recipes_<world name>.json` | Registered recipes (becomes `recipes.json` when shared across all worlds) |
 | `villager_data_<world name>.json` | Per-villager favorites and global favorites |
-| `ui_settings.txt` | Name display |
 
 > If ModMenu is installed, you can also edit `itemscroller.json` from there.
 
@@ -285,7 +294,7 @@ These points differ from the Java Edition, to fit how Bedrock works.
 
 | Symptom | What to check |
 |---|---|
-| The settings screen does not open | Press I + C with no screen open. Check the "Hotkeys" tab to see whether another setting uses the same key (shown in red). |
+| The settings screen does not open | Press I + C with no screen open. Check "Item Scroller" → "Hotkeys" to see whether another setting uses the same key (shown in red). |
 | Mass crafting stops partway | Check whether the C key is taken by another program. Change the key, or keep holding Ctrl + Alt. |
 | Items are not restocked | Check that you are holding the item you want to restock in a stack that is not full. Also check whether "only restock from shulker boxes" is on. |
 | Something behaves oddly | `logs/latest.log` contains entries starting with `[ItemScroller]`. Attach them when reporting a bug. |
@@ -299,7 +308,7 @@ xmake f -a x64 -m release -p windows --target_type=client -y
 xmake -y
 ```
 
-`ItemScroller.dll`, `manifest.json`, `modmenu.json`, and `fonts/` are output to `bin/ItemScroller/`.
+`ItemScroller.dll`, `manifest.json`, `modmenu.json`, `lang/`, and `fonts/` are output to `bin/ItemScroller/`.
 
 ## Acknowledgments
 
@@ -311,6 +320,7 @@ xmake -y
 - [LHolo](https://github.com/rometet/LHolo) by rometet (GPL-3.0): the client-only material grab behind auto restock without opening a container (`src/SilentRestock.cpp`, written anew here), and the render context that draws nothing while a screen is hidden (`src/Suppress.cpp`).
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake: how the "Use" button input is reproduced, and loading textures at runtime — strings are rasterized with GDI and uploaded as runtime textures the way Lamium uploads its images (`src/Overlay.cpp`).
 - [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
+- The texts in `lang/`: partly based on the translations of [Item Scroller](https://github.com/sakura-ryoko/itemscroller) (sakura-ryoko, LGPL-3.0) and TweakerMore (LGPL-3.0).
 - The bundled font in `fonts/`: Noto Sans JP (Google), under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`).
 
 ## License

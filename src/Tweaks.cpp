@@ -3,6 +3,7 @@
 
 #include "Tweaks.h"
 
+#include "Lang.h"
 #include "Config.h"
 #include "Crafting.h"
 #include "Suppress.h"
@@ -279,7 +280,7 @@ bool clean(Ctx& ctx, std::vector<std::string> const& storage) {
             }
         }
     }
-    actionbar("Dropped all items in " + std::to_string(counter) + " slots inside " + containerTitle(ctx));
+    actionbar(lang::tr("itemscroller.message.container_cleaned", {std::to_string(counter), containerTitle(ctx)}));
     return true;
 }
 
@@ -317,7 +318,7 @@ bool fill(Ctx& ctx, std::vector<std::string> const& storage) {
     }
     if (!bestId) {
         ItemScrollerMod::getInstance().getSelf().getLogger().info("autoFillContainer: no item for it ({} kinds in the inventory)", slots.size());
-        actionbar("Most suitable item to fill the container not found");
+        actionbar(lang::tr("itemscroller.message.fill_not_found"));
         // Java leaves the screen open here; this port never shows the screen,
         // so it is closed as well instead of popping up the chest.
         return true;
@@ -339,7 +340,7 @@ bool fill(Ctx& ctx, std::vector<std::string> const& storage) {
     }
     // tweakermore.impl.autoFillContainer.container_filled, green when full, gold otherwise
     std::string pct = std::string(used >= total ? "\xC2\xA7" "a" : "\xC2\xA7" "6") + std::to_string(used) + "/" + std::to_string(total) + "\xC2\xA7" "r";
-    actionbar("Filled " + containerTitle(ctx) + " with all " + names[*bestId] + " items (" + pct + ")");
+    actionbar(lang::tr("itemscroller.message.container_filled", {containerTitle(ctx), names[*bestId], pct}));
     return true;
 }
 
@@ -371,7 +372,7 @@ bool putBack(Ctx& ctx, std::vector<std::string> const& storage) {
     }
     // tweakermore.impl.autoPutBackExistedItem.result, green / gold / red as in Java
     char const* color = matched > 0 ? (moved == matched ? "\xC2\xA7" "a" : "\xC2\xA7" "6") : "\xC2\xA7" "c";
-    actionbar("Put back " + std::string(color) + std::to_string(moved) + "/" + std::to_string(matched) + "\xC2\xA7" "r slot items into " + containerTitle(ctx));
+    actionbar(lang::tr("itemscroller.message.put_back", {std::string(color) + std::to_string(moved) + "/" + std::to_string(matched) + "\xC2\xA7" "r", containerTitle(ctx)}));
     ItemScrollerMod::getInstance().getSelf().getLogger().info("autoPutBackExistedItem: {}/{} slots, {} kinds inside", moved, matched, inside.size());
     return true;
 }
@@ -384,29 +385,7 @@ void message(std::string const& text) {
     } catch (...) {}
 }
 
-std::string prettyName(opt::Id id) {
-    std::string n = option(id).name;
-    if (n.rfind("tweak", 0) == 0) { // AmaTweaks feature toggles: "tweakAutoEat" -> "Auto Eat"
-        std::string out;
-        for (size_t i = 5; i < n.size(); ++i) {
-            if (i > 5 && std::isupper(static_cast<unsigned char>(n[i]))) out += ' ';
-            out += n[i];
-        }
-        return out;
-    }
-    switch (id) {
-    case opt::autoCleanContainer:
-        return "Auto Clean Container";
-    case opt::autoFillContainer:
-        return "Auto Fill Container";
-    case opt::autoPutBackExistedItem:
-        return "Auto Put Back Existed Item";
-    case opt::autoVillagerTradeFavorites:
-        return "Auto Villager Trade Favorites";
-    default:
-        return option(id).name;
-    }
-}
+std::string prettyName(opt::Id id) { return lang::tr(std::string("itemscroller.config.name.") + option(id).name); }
 
 void actionbar(std::string const& text) {
     try {
@@ -469,12 +448,12 @@ void tick(Ctx& ctx) {
                 // nothing to restock: the other processors may still run (or the chest shows)
                 gRestock.done.clear();
             } else {
-                std::string text = "Auto Restock Inventory : ";
+                std::string text;
                 for (size_t i = 0; i < gRestock.done.size(); ++i) {
                     if (i) text += ", ";
                     text += gRestock.done[i].first + " +\xC2\xA7" "a" + std::to_string(gRestock.done[i].second) + "\xC2\xA7" "r";
                 }
-                actionbar(text);
+                actionbar(lang::tr("itemscroller.message.restocked", {text}));
                 if (on(opt::onAutoRestockCloseGui)) {
                     gRestock.active      = true;
                     gRestock.closeIssued = true;

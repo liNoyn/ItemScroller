@@ -11,6 +11,7 @@
 // and the container opens normally (AmaTweaks leaves the GUI open then).
 #include "SilentRestock.h"
 
+#include "Lang.h"
 #include "Config.h"
 #include "Tweaks.h"
 #include "mod/ItemScrollerMod.h"
@@ -240,12 +241,12 @@ void finish(char const* why) {
     if (gS.phase == Phase::Idle) return;
     if (gS.containerId != ContainerID::None) sendClose();
     if (!gS.done.empty()) {
-        std::string text = "Auto Restock Inventory : ";
+        std::string text;
         for (size_t i = 0; i < gS.done.size(); ++i) {
             if (i) text += ", ";
             text += gS.done[i].first + " +\xC2\xA7" "a" + std::to_string(gS.done[i].second) + "\xC2\xA7" "r";
         }
-        tweaks::actionbar(text);
+        tweaks::actionbar(lang::tr("itemscroller.message.restocked", {text}));
     }
     logger().info("tweakAutoRestockInventory: done without a screen ({}, {} ms)", why, nowMs() - gS.begun);
     gS = Session{};
