@@ -16,6 +16,7 @@
   "itemscroller.gui.label.reset_hint": "初期値に戻す",
   "itemscroller.gui.label.no_matches": "条件に一致する設定はありません。",
   "itemscroller.gui.label.language_auto": "自動 (ゲーム)",
+  "itemscroller.gui.title.config": "%s設定 - %s",
   "itemscroller.gui.title.hotkey_capture": "キーの割り当て",
   "itemscroller.gui.button.cancel": "キャンセル",
   "itemscroller.gui.tab.toggles": "トグル",
@@ -245,6 +246,8 @@
   "itemscroller.config.comment.portalBreakingRestrictionBlackList": "リストの種類が 1 のとき、壊せなくするブロックです (カンマ区切り)。",
   "itemscroller.config.name.portalBreakingRestrictionWhiteList": "ポータルの枠: 壊してよいブロック",
   "itemscroller.config.comment.portalBreakingRestrictionWhiteList": "リストの種類が 2 のとき、壊してもよいブロックです (カンマ区切り)。",
+  "itemscroller.config.name.appearance": "見た目",
+  "itemscroller.config.comment.appearance": "設定画面の見た目。OreUI (統合版) か Java 版風を選べます。",
   "itemscroller.config.name.language": "言語",
   "itemscroller.config.comment.language": "Item Scroller の表示言語 (英語、日本語、中国語 (簡体字/繁体字)、韓国語)。自動ではゲームの言語に合わせます (それ以外の言語は英語)。"
 }

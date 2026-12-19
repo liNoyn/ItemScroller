@@ -24,7 +24,7 @@ end
 
 target("ItemScroller")
     add_rules("@levibuildscript/linkrule")
-    add_rules("@levibuildscript/modpacker", {modVersion = "0.10.0", modPlatform = "client"})
+    add_rules("@levibuildscript/modpacker", {modVersion = "0.11.0", modPlatform = "client"})
     set_kind("shared")
     set_languages("c++20")
     set_symbols("debug")
@@ -45,7 +45,7 @@ target("ItemScroller")
         "-Wno-pragma-system-header-outside-header",
         {tools = {"clang_cl"}}
     )
-    add_syslinks("user32", "gdi32")
+    add_syslinks("user32", "gdi32", "ole32", "windowscodecs")
     add_packages("levilamina")
     add_includedirs("src")
     add_headerfiles("src/**.h")
@@ -58,6 +58,9 @@ target("ItemScroller")
         os.cp(path.join(os.projectdir(), "assets", "icon.png"), outdir)
         os.mkdir(path.join(outdir, "lang"))
         os.cp(path.join(os.projectdir(), "assets", "lang", "*"), path.join(outdir, "lang"))
+        -- the icons of Java's screen (malilib's, LGPL-3.0) with their credit
+        os.mkdir(path.join(outdir, "gui"))
+        os.cp(path.join(os.projectdir(), "assets", "gui", "*"), path.join(outdir, "gui"))
         -- the UI font (Noto Sans JP, SIL OFL 1.1) with its license
         os.mkdir(path.join(outdir, "fonts"))
         os.cp(path.join(os.projectdir(), "assets", "fonts", "*"), path.join(outdir, "fonts"))

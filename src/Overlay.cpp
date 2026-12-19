@@ -2,6 +2,7 @@
 // stars (MixinMerchantScreen) and the malilib-style config screen (GuiConfigs).
 
 #include "Overlay.h"
+#include "Sprites.h"
 
 #include "Config.h"
 #include "Crafting.h"
@@ -76,7 +77,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.10.0"
+#define ITEM_SCROLLER_VERSION "0.11.0"
 
 namespace item_scroller::overlay {
 
@@ -518,40 +519,80 @@ void pushIn(InEvent e) {
 
 // ---- palette (ARGB): Bedrock's OreUI ----
 namespace col {
-constexpr unsigned dim       = 0xA6000000;
-constexpr unsigned edge      = 0xFF1E1E1F; // outlines
-constexpr unsigned panel     = 0xFF313233;
-constexpr unsigned header    = 0xFF48494A;
-constexpr unsigned row       = 0xFF48494A;
-constexpr unsigned rowHov    = 0xFF58595B;
-constexpr unsigned rowSide   = 0xFF3A3B3C;
-constexpr unsigned text      = 0xFFFFFFFF;
-constexpr unsigned sub       = 0xFFB1B2B5;
-constexpr unsigned faint     = 0xFF8C8D90;
-constexpr unsigned btn       = 0xFFD0D1D4;
-constexpr unsigned btnHov    = 0xFFB1B2B5;
-constexpr unsigned btnSide   = 0xFF58585A;
-constexpr unsigned btnHi     = 0xFFECEDEE;
-constexpr unsigned btnText   = 0xFF1E1E1F;
-constexpr unsigned btnFaint  = 0xFF6D6E70; // "unset" on a gray button
-constexpr unsigned conflict  = 0xFFB3261E; // duplicate key on a gray button
-constexpr unsigned off       = 0xFF5A5B5C; // disabled button
-constexpr unsigned offSide   = 0xFF3A3B3C;
-constexpr unsigned offText   = 0xFF8C8D90;
-constexpr unsigned green     = 0xFF3C8527;
-constexpr unsigned greenHov  = 0xFF2A641C;
-constexpr unsigned greenSide = 0xFF1D4D13;
-constexpr unsigned greenHi   = 0xFF4F913C;
-constexpr unsigned green2    = 0xFF6CC349; // green text on the panel
-constexpr unsigned track     = 0xFF8C8D90;
-constexpr unsigned field     = 0xFF1E1E1F;
-constexpr unsigned invalid   = 0xFFE83C3C;
-constexpr unsigned selection = 0xFF2E6BE5;
-constexpr unsigned switchOff = 0xFF58595A;
-constexpr unsigned knobHov   = 0xFFECECEE;
-constexpr unsigned tipBg     = 0xF5101011;
-constexpr unsigned tipLine   = 0xFF5A5B5C;
+unsigned dim       = 0xA6000000;
+unsigned edge      = 0xFF1E1E1F; // outlines
+unsigned panel     = 0xFF313233;
+unsigned header    = 0xFF48494A;
+unsigned row       = 0xFF48494A;
+unsigned rowHov    = 0xFF58595B;
+unsigned rowSide   = 0xFF3A3B3C;
+unsigned text      = 0xFFFFFFFF;
+unsigned sub       = 0xFFB1B2B5;
+unsigned faint     = 0xFF8C8D90;
+unsigned btn       = 0xFFD0D1D4;
+unsigned btnHov    = 0xFFB1B2B5;
+unsigned btnSide   = 0xFF58585A;
+unsigned btnHi     = 0xFFECEDEE;
+unsigned btnText   = 0xFF1E1E1F;
+unsigned btnFaint  = 0xFF6D6E70; // "unset" on a gray button
+unsigned conflict  = 0xFFB3261E; // duplicate key on a gray button
+unsigned off       = 0xFF5A5B5C; // disabled button
+unsigned offSide   = 0xFF3A3B3C;
+unsigned offText   = 0xFF8C8D90;
+unsigned green     = 0xFF3C8527;
+unsigned greenHov  = 0xFF2A641C;
+unsigned greenSide = 0xFF1D4D13;
+unsigned greenHi   = 0xFF4F913C;
+unsigned green2    = 0xFF6CC349; // green text on the panel
+unsigned track     = 0xFF8C8D90;
+unsigned field     = 0xFF1E1E1F;
+unsigned invalid   = 0xFFE83C3C;
+unsigned selection = 0xFF2E6BE5;
+unsigned switchOff = 0xFF58595A;
+unsigned knobHov   = 0xFFECECEE;
+unsigned tipBg     = 0xF5101011;
+unsigned tipLine   = 0xFF5A5B5C;
 } // namespace col
+
+// Java's look (vanilla buttons as malilib shows them) replaces the palette.
+bool gJava = false;
+void applyStyle(bool java) {
+    gJava = java;
+    using namespace col;
+    dim = java ? 0xB0000000 : 0xA6000000;
+    edge = java ? 0xFF000000 : 0xFF1E1E1F;
+    panel = java ? 0x00000000 : 0xFF313233;
+    header = java ? 0x00000000 : 0xFF48494A;
+    row = java ? 0x18FFFFFF : 0xFF48494A;
+    rowHov = java ? 0x38FFFFFF : 0xFF58595B;
+    rowSide = java ? 0x00000000 : 0xFF3A3B3C;
+    text = java ? 0xFFFFFFFF : 0xFFFFFFFF;
+    sub = java ? 0xFFAAAAAA : 0xFFB1B2B5;
+    faint = java ? 0xFFA0A0A0 : 0xFF8C8D90;
+    btn = java ? 0xFF707070 : 0xFFD0D1D4;
+    btnHov = java ? 0xFF7C7C8C : 0xFFB1B2B5;
+    btnSide = java ? 0xFF555555 : 0xFF58585A;
+    btnHi = java ? 0xFFA8A8A8 : 0xFFECEDEE;
+    btnText = java ? 0xFFE0E0E0 : 0xFF1E1E1F;
+    btnFaint = java ? 0xFFAAAAAA : 0xFF6D6E70;
+    conflict = java ? 0xFFFFAA00 : 0xFFB3261E;
+    off = java ? 0xFF2D2D2D : 0xFF5A5B5C;
+    offSide = java ? 0xFF2C2C2C : 0xFF3A3B3C;
+    offText = java ? 0xFFA0A0A0 : 0xFF8C8D90;
+    green = java ? 0xFF2C2C2C : 0xFF3C8527;
+    greenHov = java ? 0xFF2C2C2C : 0xFF2A641C;
+    greenSide = java ? 0xFF2C2C2C : 0xFF1D4D13;
+    greenHi = java ? 0xFF2C2C2C : 0xFF4F913C;
+    green2 = java ? 0xFF55FF55 : 0xFF6CC349;
+    track = java ? 0xFF2C2C2C : 0xFF8C8D90;
+    field = java ? 0xFF000000 : 0xFF1E1E1F;
+    invalid = java ? 0xFFFF5555 : 0xFFE83C3C;
+    selection = java ? 0xFF0000AA : 0xFF2E6BE5;
+    switchOff = java ? 0xFF2C2C2C : 0xFF58595A;
+    knobHov = java ? 0xFF7E88BF : 0xFFECECEE;
+    tipBg = java ? 0xF0000000 : 0xF5101011;
+    tipLine = java ? 0xFF999999 : 0xFF5A5B5C;
+}
 
 // ---- metrics (pixels) ----
 namespace m {
@@ -870,6 +911,43 @@ void upload(MinecraftUIRenderContext& ui) {
 }
 } // namespace ttf
 
+// ---- Java's screen: the images (Sprites.h), one texture like the glyphs ----
+namespace art {
+bool              gTried = false;
+sprites::Atlas    gAtlas;
+bool              gDirty   = false;
+ResourceLocation* gLoc     = nullptr;
+int               gVersion = 0;
+int               gMisses  = 0;
+
+void init() {
+    if (gTried) return;
+    gTried = true;
+    gAtlas = sprites::load(ItemScrollerMod::getInstance().getSelf().getModDir());
+    gDirty = !gAtlas.pixels.empty();
+    ItemScrollerMod::getInstance().getSelf().getLogger().info("java screen: icons {}, buttons {}", gAtlas.icons, gAtlas.buttons);
+}
+
+void upload(MinecraftUIRenderContext& ui) {
+    if (!gDirty) return;
+    auto group = ui.mClient.getTextureGroup();
+    if (!group) return;
+    auto*      loc = new ResourceLocation(Core::PathView("itemscroller/java_gui_" + std::to_string(gVersion++)), ResourceFileSystem::Raw);
+    mce::Image img(sprites::kWidth, sprites::kHeight, mce::ImageFormat::RGBA8Unorm, mce::ImageUsage::SRGB);
+    img.mAlphaUsage = mce::AlphaUsage::Transparent;
+    img.setRawImage(mce::Blob(reinterpret_cast<uint8_t const*>(gAtlas.pixels.data()), gAtlas.pixels.size() * sizeof(uint32_t)));
+    group->uploadTexture(*loc, cg::ImageBuffer(std::move(img)));
+    if (gLoc) {
+        try {
+            group->unloadTexture(*gLoc, false);
+        } catch (...) {}
+    }
+    gLoc    = loc; // old locations are leaked on purpose, as for the font
+    gDirty  = false;
+    gMisses = 0;
+}
+} // namespace art
+
 struct G {
     Painter& p;
     float    k;  // units per pixel
@@ -882,10 +960,17 @@ struct G {
     };
     std::vector<TextCmd> queue; // UI-font text, drawn when the layer is flushed
 
+    struct SpriteCmd {
+        Rect  r;
+        float u, v, uw, vh; // pixels of the atlas
+    };
+    std::vector<SpriteCmd> images;
+
     // rectangles first, then this layer's text (the renderer batches text last)
     void flushLayer() {
         p.flushRects();
         static HashedString const material{"ui_textured_and_glcolor"};
+        flushImages(material);
         std::shared_ptr<BedrockTextureData const> data;
         if (!queue.empty() && ttf::gOk) {
             for (auto const& t : queue) { // every glyph in the atlas, then one upload
@@ -952,6 +1037,45 @@ struct G {
         p.flushText();
     }
 
+    void image(Rect r, float u, float v, float uw, float vh) { images.push_back({r, u, v, uw, vh}); }
+    void flushImages(HashedString const& material) {
+        if (images.empty()) return;
+        art::upload(p.ui);
+        if (art::gLoc) {
+            auto                                             tex  = p.ui.getTexture(*art::gLoc, false);
+            std::shared_ptr<BedrockTextureData const> const& data = tex.mClientTexture;
+            if (!data || data->mIsMissingTexture == IsMissingTexture::Yes) {
+                if (++art::gMisses > 30) art::gDirty = true, art::gMisses = 0; // dropped by the game: again
+            } else {
+                float const w = sprites::kWidth, h = sprites::kHeight;
+                for (auto const& s : images) {
+                    p.ui.drawImage(
+                        *data->mClientTexture,
+                        glm::vec2{s.r.x * k, s.r.y * k},
+                        glm::vec2{s.r.w * k, s.r.h * k},
+                        glm::vec2{s.u / w, s.v / h},
+                        glm::vec2{s.uw / w, s.vh / h},
+                        false
+                    );
+                }
+                p.ui.flushImages(argb(0xFFFFFFFF), 1.0f, material);
+            }
+        }
+        images.clear();
+    }
+    // Java's 200x20 button at 2 pixels a unit: caps of 3 units, the middle repeated
+    void javaButton(Rect r, int row) {
+        constexpr float cap = 3, mid = sprites::kButtonW - 2 * cap;
+        float const     v = static_cast<float>(row), h = sprites::kButtonH;
+        image({r.x, r.y, cap * 2, r.h}, 0, v, cap, h);
+        for (float x = cap * 2; x < r.w - cap * 2;) {
+            float const n = std::min(mid * 2, r.w - cap * 2 - x);
+            image({r.x + x, r.y, n, r.h}, cap, v, n / 2, h);
+            x += n;
+        }
+        image({r.x + r.w - cap * 2, r.y, cap * 2, r.h}, sprites::kButtonW - cap, v, cap, h);
+    }
+
     void fill(Rect r, unsigned c) {
         if (r.w <= 0 || r.h <= 0) return;
         p.rect(r.x * k, r.y * k, r.w * k, r.h * k, c);
@@ -973,11 +1097,11 @@ struct G {
     }
     void text(float x, float y, std::string const& s, unsigned c) {
         if (s.empty()) return;
-        if (ttf::init()) {
+        if (!gJava && ttf::init()) {
             queue.push_back({s, x, y, c});
             return;
         }
-        p.text(x * k, y * k + (m::font * k - 9.0f * ts) / 2, s, c, false, ts, 4000.0f);
+        p.text(x * k, y * k + (m::font * k - 9.0f * ts) / 2, s, c, gJava, ts, 4000.0f);
     }
     // text widths are cached: measuring is the expensive part of a frame
     float tw(std::string const& s) {
@@ -993,7 +1117,7 @@ struct G {
         }
         auto it = cache.find(s);
         if (it != cache.end()) return it->second;
-        float w = ttf::init() ? ttf::width(s) : p.width(s, ts) / k;
+        float w = !gJava && ttf::init() ? ttf::width(s) : p.width(s, ts) / k;
         cache.emplace(s, w);
         return w;
     }
@@ -1088,6 +1212,28 @@ unsigned btnText(Btn s) { return s == Btn::Green ? col::text : s == Btn::Off ? c
 
 // face over a darker lip, a light line along the top
 void button3d(G& g, Rect r, Btn style, bool hot) {
+    if (gJava && art::gAtlas.buttons) { // Java's own button
+        g.javaButton(r, style != Btn::Gray ? sprites::kDisabledV : hot ? sprites::kHoverV : sprites::kButtonV);
+        return;
+    }
+    if (gJava) { // no Java installation: a beveled stone, dark while disabled, white frame on hover
+        bool const dark = style != Btn::Gray;
+        g.fill(r, hot && style != Btn::Off ? col::text : col::edge);
+        Rect const in = inset(r, 2);
+        g.fill(in, dark ? col::off : hot ? col::btnHov : col::btn);
+        // the grain of the stone texture: fixed specks, lighter or darker
+        for (int y = 0; y * 4 + 2 <= in.h; ++y) {
+            for (int x = 0; x * 4 + 4 <= in.w; ++x) {
+                unsigned const n = (static_cast<unsigned>(x) * 73856093u ^ static_cast<unsigned>(y) * 19349663u) >> 3;
+                if (n % 7 < 2) g.fill({in.x + x * 4.0f, in.y + y * 4.0f, 4, 2}, n % 7 ? 0x12FFFFFF : 0x18000000);
+            }
+        }
+        if (dark) return;
+        g.fill({in.x, in.y, in.w, 2}, col::btnHi);
+        g.fill({in.x, in.y, 2, in.h}, col::btnHi);
+        g.fill({in.x, in.y + in.h - 4, in.w, 4}, col::btnSide);
+        return;
+    }
     unsigned face = col::btn, lip = col::btnSide, hi = col::btnHi;
     if (style == Btn::Green) face = hot ? col::greenHov : col::green, lip = col::greenSide, hi = col::greenHi;
     else if (style == Btn::Off) face = col::off, lip = col::offSide, hi = col::off;
@@ -1100,7 +1246,7 @@ void button3d(G& g, Rect r, Btn style, bool hot) {
     g.fill({f.x, f.y, f.w, 2}, hi);
 }
 // the face of a button3d (where its label goes)
-Rect faceOf(Rect r) { return {r.x + 1, r.y + 1, r.w - 2, r.h - 2 - m::lip}; }
+Rect faceOf(Rect r) { return gJava ? Rect{r.x + 2, r.y + 2, r.w - 4, r.h - 6} : Rect{r.x + 1, r.y + 1, r.w - 2, r.h - 2 - m::lip}; }
 
 void button(G& g, Rect r, std::string const& label, Btn style = Btn::Gray, unsigned fg = 0) {
     button3d(g, r, style, style != Btn::Off && hovered(r));
@@ -1108,7 +1254,7 @@ void button(G& g, Rect r, std::string const& label, Btn style = Btn::Gray, unsig
     auto s = fitEnd(g, label, f.w - 8);
     g.text(f.x + (f.w - g.tw(s)) / 2, f.y + 1 + (f.h - m::font) / 2, s, fg ? fg : btnText(style));
 }
-float buttonW(G& g, std::string const& label) { return g.tw(label) + 28; }
+float buttonW(G& g, std::string const& label) { return g.tw(label) + (gJava ? 20 : 28); }
 
 // The switch of MiniHUD's screens: green with a bar when on, gray with a hollow
 // square when off, a raised light knob over the track's edge.
@@ -1142,7 +1288,7 @@ void slider(G& g, Rect r, float t, bool active) {
     Rect in = inset(bar, 1);
     g.fill(in, col::track);
     float kx = std::round(r.x + t * (r.w - m::knobW));
-    g.fill({in.x, in.y, std::max(0.0f, kx + m::knobW / 2 - in.x), in.h}, col::green);
+    if (!gJava) g.fill({in.x, in.y, std::max(0.0f, kx + m::knobW / 2 - in.x), in.h}, col::green);
     button3d(g, {kx, r.y, m::knobW, r.h}, Btn::Gray, active || hovered(r));
 }
 
@@ -1171,7 +1317,18 @@ void tooltip(G& g, float W, float H, std::vector<std::string> const& lines) {
     float x = gMx + 16, y = gMy + 12;
     if (x + w > W) x = std::max(0.0f, gMx - w - 6);
     if (y + h > H) y = std::max(0.0f, H - h);
+    if (gJava) y = std::max(16.0f, gMy - h - 12);
     Rect r{std::round(x), std::round(y), w, h};
+    if (gJava) {
+        g.fill({r.x + 2, r.y, r.w - 4, r.h}, 0xF0100010);
+        g.fill({r.x, r.y + 2, r.w, r.h - 4}, 0xF0100010);
+        g.fill({r.x + 2, r.y + 2, r.w - 4, 2}, 0xFF28005F);
+        g.fill({r.x + 2, r.y + r.h - 4, r.w - 4, 2}, 0xFF1A0038);
+        g.fill({r.x + 2, r.y + 4, 2, r.h - 8}, 0xFF220050);
+        g.fill({r.x + r.w - 4, r.y + 4, 2, r.h - 8}, 0xFF220050);
+        for (size_t i = 0; i < out.size(); ++i) g.text(r.x + 10, r.y + 8 + i * lineH, out[i].first, col::text);
+        return;
+    }
     g.fill(r, col::edge);
     g.fill(inset(r, 1), col::tipLine);
     g.fill(inset(r, 2), col::tipBg);
@@ -1269,6 +1426,7 @@ int                gMod = 0;
 std::array<int, 3> gPart{1, 0, 0}; // index in ModTab::parts; Item Scroller opens on Generic
 int                gScroll = 0;
 std::string        gSearch;
+bool               gSearchOpen = false; // Java's screen: the field is shown
 std::vector<int>   gCaptureKeys;
 std::set<int>      gCaptureHeld;
 Rect               gCaptureCancel;
@@ -1546,6 +1704,11 @@ void fieldKey(int vk) {
         }
         break;
     case VK_ESCAPE:
+        if (gJava && gEd.target == kSearchField) { // malilib closes the search
+            gSearch.clear();
+            gSearchOpen = false;
+            gScroll     = 0;
+        }
         gEd = {}; // the search text stays
         break;
     default:
@@ -1658,6 +1821,7 @@ void setTab(int mod, int part) {
     gPart[static_cast<size_t>(mod)] = part;
     gScroll                         = 0;
     gSearch.clear(); // the search applies to the tab it was typed in
+    gSearchOpen = false;
 }
 
 void closeScreen() {
@@ -1766,6 +1930,21 @@ void resetRow(RowDef const& def) {
     saveConfig();
 }
 
+void styleRow(G& g, float x, float cy) {
+    for (auto const& [code, name] : {std::pair{"oreui", "OreUI"}, std::pair{"java", "Java"}}) {
+        Rect const b{x, cy - m::ctlH / 2, std::max(96.0f, buttonW(g, name)), m::ctlH};
+        bool const current = (std::string_view(code) == "java") == (option(opt::appearance).keys == "java");
+        button(g, b, name, current ? Btn::Green : Btn::Gray);
+        addHit(b, [code = std::string(code)](int btn) {
+            blur();
+            if (btn != 1) return;
+            option(opt::appearance).keys = code;
+            saveConfig();
+        });
+        x += b.w + m::gap;
+    }
+}
+
 // One row: the name on the left, the value from `ctlX`, a reset button on the right.
 void optionRow(G& g, Rect row, float ctlX, RowDef const& def) {
     int const id = def.id;
@@ -1841,6 +2020,9 @@ void optionRow(G& g, Rect row, float ctlX, RowDef const& def) {
     case Kind::Language:
         languageRow(g, ctlX, cy, avail);
         break;
+    case Kind::Style:
+        styleRow(g, ctlX, cy);
+        break;
     }
 }
 
@@ -1881,6 +2063,265 @@ void drawList(G& g, Rect area) {
     }
 }
 
+// ---- Java's screen: the layout of malilib's GuiConfigsBase /
+// WidgetConfigOption (maruohon, LGPL-3.0). Sizes are pixels = GUI units x 2. ----
+namespace jm {
+constexpr float btnH = 40, rowH = 44;
+} // namespace jm
+
+std::set<int> gSliders; // the number options shown as a slider
+
+// malilib's button text is white-gray, gray when disabled, light yellow hovered
+unsigned javaText(Rect r) { return hovered(r) ? 0xFFFFFFA0 : 0xFFE0E0E0; }
+
+// "> KEYS <" while waiting for the keys, the keys in yellow
+void javaKeyButton(G& g, Rect r, int id) {
+    auto const& combo = gCombos[static_cast<size_t>(id)];
+    if (gCapture == id) {
+        button(g, r, "");
+        std::string const keys = !gCaptureKeys.empty() ? prettyKeys(gCaptureKeys) : combo.empty() ? "NONE" : prettyKeys(combo.keys);
+        float const       a = g.tw("> "), b = g.tw(keys), c = g.tw(" <"), y = r.y + (r.h - m::font) / 2;
+        float const       x = std::round(r.x + (r.w - a - b - c) / 2);
+        g.text(x, y, "> ", col::text);
+        g.text(x + a, y, keys, 0xFFFFFF55);
+        g.text(x + a + b, y, " <", col::text);
+        addHit(r, {});
+        return;
+    }
+    auto const with = conflictWith(id);
+    button(g, r, combo.empty() ? std::string("NONE") : prettyKeys(combo.keys), Btn::Gray, !with.empty() ? 0xFFFFAA00 : javaText(r));
+    auto tip = hintTip("hotkey_hint");
+    if (!with.empty()) tip.push_back(lang::tr("itemscroller.gui.label.hotkey_conflict", {with}));
+    addHit(r, [id](int b) {
+        blur();
+        if (b == 1) {
+            gCapture = id;
+            gCaptureKeys.clear();
+            gCaptureHeld.clear();
+        } else if (b == 2) {
+            options()[static_cast<size_t>(id)].keys.clear();
+            saveConfig();
+        }
+    }, tip);
+}
+
+// a dark track, a button as the knob, the value over both
+void javaSlider(G& g, Rect r, int id) {
+    auto const& o = options()[static_cast<size_t>(id)];
+    button3d(g, {r.x + 2, r.y, r.w - 6, r.h}, Btn::Off, false);
+    float const t  = static_cast<float>(o.i - o.min) / std::max(1, o.max - o.min);
+    float const kx = std::round(r.x + t * (r.w - m::knobW));
+    button3d(g, {kx, r.y, m::knobW, r.h}, Btn::Gray, gDragSlider == id);
+    std::string const v = std::to_string(o.i);
+    g.text(r.x + (r.w - g.tw(v)) / 2, r.y + (r.h - m::font) / 2, v, 0xFFFFFFA0);
+    addHit(r, [id, r](int b) {
+        if (b != 1) return;
+        blur();
+        gDragSlider = id;
+        gDragRect   = r;
+    });
+}
+
+// the small button next to a number: text field <-> slider
+void javaSliderToggle(G& g, Rect r, int id) {
+    bool const slider = gSliders.count(id) != 0;
+    if (art::gAtlas.icons) { // BTN_TXTFIELD (153, 16) / BTN_SLIDER (153, 0), 16x16, hovered one over
+        g.image(r, hovered(r) ? 185.0f : 169.0f, slider ? 16.0f : 0.0f, 16, 16);
+        addHit(r, [id](int b) {
+            if (b != 1) return;
+            blur();
+            if (!gSliders.erase(id)) gSliders.insert(id);
+        });
+        return;
+    }
+    button(g, r, "");
+    unsigned const c = javaText(r);
+    if (slider) { // back to the field: a framed cursor
+        g.fill({r.x + 7, r.y + 9, 18, 2}, c);
+        g.fill({r.x + 7, r.y + 21, 18, 2}, c);
+        g.fill({r.x + 15, r.y + 9, 2, 14}, c);
+    } else { // to the slider: a track with its knob
+        g.fill({r.x + 5, r.y + 15, 22, 2}, c);
+        g.fill({r.x + 9, r.y + 8, 6, 16}, c);
+    }
+    addHit(r, [id](int b) {
+        if (b != 1) return;
+        blur();
+        if (!gSliders.erase(id)) gSliders.insert(id);
+    });
+}
+
+void javaRow(G& g, float y, float ctlX, float valueW, RowDef const& def) {
+    int const id = def.id;
+    auto&     o  = options()[static_cast<size_t>(id)];
+    float const top = y + 2;
+    Rect const  ctl{ctlX, top, valueW, jm::btnH};
+    float const labelW = ctlX - 20 - 24;
+    g.text(24, y + jm::rowH / 2 - m::font / 2, fitEnd(g, optLabel(o), labelW), col::text);
+    addHit({24, y + 8, labelW, 24}, {}, optionTip(o));
+
+    auto valueButton = [&](Rect r, std::string const& label, std::function<void(int)> click) {
+        button(g, r, label, Btn::Gray, javaText(r));
+        addHit(r, std::move(click));
+    };
+    auto boolButton = [&](Rect r) {
+        button(g, r, o.b ? "true" : "false", Btn::Gray, o.b ? 0xFF00AA00 : 0xFFAA0000);
+        addHit(r, [id](int b) {
+            if (b != 1) return;
+            blur();
+            auto& op = options()[static_cast<size_t>(id)];
+            op.b     = !op.b;
+            saveConfig();
+        });
+    };
+
+    switch (o.kind) {
+    case Kind::Bool:
+        if (def.hotkey >= 0) { // the toggle, then its key
+            boolButton({ctlX, top, 120, jm::btnH});
+            javaKeyButton(g, {ctlX + 124, top, valueW - 124, jm::btnH}, def.hotkey);
+        } else {
+            boolButton(ctl);
+        }
+        break;
+    case Kind::Int:
+        if (gSliders.count(id)) {
+            javaSlider(g, {ctlX, top, valueW - 36, jm::btnH}, id);
+        } else {
+            textField(g, {ctlX, top + 2, valueW - 44, 34}, id, std::to_string(o.i), {}, {});
+        }
+        javaSliderToggle(g, {ctlX + valueW - 32, top + 4, 32, 32}, id);
+        break;
+    case Kind::List:
+        textField(g, {ctlX, top + 2, valueW - 8, 34}, id, o.keys, {}, {});
+        break;
+    case Kind::Hotkey:
+        javaKeyButton(g, ctl, id);
+        break;
+    case Kind::Language: {
+        auto const& list = lang::languages();
+        int         cur  = 0;
+        for (size_t i = 0; i < list.size(); ++i) {
+            if (lower(o.keys) == lower(list[i].code)) cur = static_cast<int>(i);
+        }
+        char const* name = list[static_cast<size_t>(cur)].name;
+        valueButton(ctl, *name ? name : lang::tr("itemscroller.gui.label.language_auto"), [cur](int b) {
+            blur();
+            if (b != 1 && b != 2) return;
+            int const n = static_cast<int>(lang::languages().size());
+            setLanguage(lang::languages()[static_cast<size_t>((cur + (b == 2 ? n - 1 : 1)) % n)].code);
+        });
+        break;
+    }
+    case Kind::Style:
+        valueButton(ctl, o.keys == "java" ? "Java" : "OreUI", [](int b) {
+            blur();
+            if (b != 1 && b != 2) return;
+            auto& op = option(opt::appearance);
+            op.keys  = op.keys == "java" ? "oreui" : "java";
+            saveConfig();
+        });
+        break;
+    }
+
+    std::string reset = lang::tr("itemscroller.gui.button.reset"); // "RESET" in malilib's English
+    for (char& c : reset) {
+        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    }
+    Rect const rb{ctlX + valueW + 4, top, buttonW(g, reset), jm::btnH};
+    bool const mod = rowModified(def);
+    button(g, rb, reset, mod ? Btn::Gray : Btn::Off, mod ? javaText(rb) : 0xFFA0A0A0);
+    addHit(rb, [def, mod](int b) {
+        if (b == 1 && mod) resetRow(def);
+    });
+}
+
+void drawWindowJava(G& g, float W, float H) {
+    art::init();
+    g.fill({0, 0, W, H}, col::dim);
+    g.text(40, 18, lang::tr("itemscroller.gui.title.config", {modTabs()[static_cast<size_t>(gMod)].name, ITEM_SCROLLER_VERSION}), col::text);
+
+    float x = 20, y = 52;
+    auto  tab = [&](std::string const& name, bool selected, int mod, int part) {
+        float const bw = buttonW(g, name);
+        Rect const  b{x, y, bw, jm::btnH};
+        button(g, b, name, selected ? Btn::Off : Btn::Gray, selected ? 0xFFA0A0A0 : javaText(b));
+        addHit(b, [mod, part](int btn) {
+            if (btn == 1) setTab(mod, part);
+        });
+        x += bw + 4;
+    };
+    for (int i = 0; i < static_cast<int>(modTabs().size()); ++i) {
+        tab(modTabs()[static_cast<size_t>(i)].name, i == gMod, i, gPart[static_cast<size_t>(i)]);
+    }
+    x = 20;
+    y += jm::btnH + 4;
+    auto const& parts = modTabs()[static_cast<size_t>(gMod)].parts;
+    for (int i = 0; i < static_cast<int>(parts.size()); ++i) {
+        tab(partName(parts[static_cast<size_t>(i)]), i == gPart[static_cast<size_t>(gMod)], gMod, i);
+    }
+    y += jm::btnH; // malilib's list starts here, at 100 px with one row of tabs
+
+    // search: the magnifier opens and closes the field; typing opens it too
+    if (gEd.target == kSearchField || !gSearch.empty()) gSearchOpen = true;
+    Rect const icon{28, y + 10, 24, 24};
+    if (art::gAtlas.icons) g.image(icon, 201, 0, 12, 12); // malilib's SEARCH
+    else searchIcon(g, icon.x + 4, icon.y + 4, col::sub);
+    if (hovered(icon)) { // malilib frames a hovered icon
+        g.fill(icon, 0x20C0C0C0);
+        g.fill({icon.x, icon.y, icon.w, 2}, col::text);
+        g.fill({icon.x, icon.y + icon.h - 2, icon.w, 2}, col::text);
+        g.fill({icon.x, icon.y, 2, icon.h}, col::text);
+        g.fill({icon.x + icon.w - 2, icon.y, 2, icon.h}, col::text);
+    }
+    addHit(icon, [](int b) {
+        if (b != 1) return;
+        if (gSearchOpen) {
+            gSearchOpen = false;
+            gEd         = {};
+            gSearch.clear();
+            gScroll = 0;
+        } else {
+            gSearchOpen = true;
+            focusField(kSearchField, gSearch);
+        }
+    });
+    if (gSearchOpen) textField(g, {60, y + 8, W - 106, 28}, kSearchField, gSearch, {}, {});
+    y += 42;
+
+    auto const  rows    = shownRows();
+    int const   count   = static_cast<int>(rows.size());
+    int const   visible = std::max(1, static_cast<int>((H - y - 60) / jm::rowH));
+    float const barH    = std::max(40.0f, H - y - 68);
+    gMaxScroll          = std::max(0, count - visible);
+    gScroll             = std::clamp(gScroll, 0, gMaxScroll);
+    gTrack              = {W - 38, y, 16, barH};
+    float const slide   = barH - 4;
+    gThumbH             = std::min(1.0f, slide / std::max(1.0f, count * jm::rowH)) * slide;
+    if (gDragScroll && gMaxScroll > 0) {
+        float t = std::clamp((gMy - gDragOffset - gTrack.y - 2) / std::max(1.0f, slide - gThumbH), 0.0f, 1.0f);
+        gScroll = static_cast<int>(std::lround(t * gMaxScroll));
+    }
+    gThumbY = gTrack.y + 2 + (gMaxScroll > 0 ? (slide - gThumbH) * gScroll / gMaxScroll : 0.0f);
+    g.fill(gTrack, 0x44FFFFFF);
+    g.fill({gTrack.x + 2, std::round(gThumbY), 12, std::round(gThumbH)}, col::text);
+    if (count == 0) return;
+
+    // Item Scroller's widths: 100 units, 204 where keys are shown
+    float labelW = 0;
+    bool  keys   = false;
+    for (auto const& r : rows) {
+        auto const& o  = options()[static_cast<size_t>(r.id)];
+        labelW         = std::max(labelW, g.tw(optLabel(o)));
+        keys           = keys || r.hotkey >= 0 || o.kind == Kind::Hotkey;
+    }
+    float const valueW = keys ? 408.0f : 200.0f;
+    float const ctlX   = std::round(std::min(24 + labelW + 20, std::max(240.0f, W - valueW - 170)));
+    for (int i = 0; i < visible && gScroll + i < count; ++i) {
+        javaRow(g, y + i * jm::rowH, ctlX, valueW, rows[static_cast<size_t>(gScroll + i)]);
+    }
+}
+
 // In the middle, on a whole layout unit of MiniHUD (2 px).
 Rect centered(float W, float H, float w, float h) {
     float const x = std::round((W - w) / 4) * 2, y = std::round((H - h) / 4) * 2;
@@ -1888,6 +2329,10 @@ Rect centered(float W, float H, float w, float h) {
 }
 
 void drawWindow(G& g, float W, float H) {
+    if (gJava) {
+        drawWindowJava(g, W, H);
+        return;
+    }
     g.fill({0, 0, W, H}, col::dim);
     float maxW = std::max(320.0f, W - 24), maxH = std::max(240.0f, H - 24);
     float ww   = std::clamp(W * 0.84f, std::min(760.0f, maxW), std::min(1280.0f, maxW));
@@ -1905,8 +2350,9 @@ void drawWindow(G& g, float W, float H) {
     std::string ver   = "v" ITEM_SCROLLER_VERSION;
     float       tw    = g.tw(title) + 10 + g.tw(ver);
     float       ty    = hd.y + (hd.h - 2 - m::font) / 2;
-    g.text(hd.x + (hd.w - tw) / 2, ty, title, col::text);
-    g.text(hd.x + (hd.w - tw) / 2 + g.tw(title) + 10, ty, ver, col::sub);
+    float const tx = hd.x + (hd.w - tw) / 2;
+    g.text(tx, ty, title, col::text);
+    g.text(tx + g.tw(title) + 10, ty, ver, col::sub);
     Rect cb{hd.x + hd.w - m::pad - m::ctlH, hd.y + (hd.h - 2 - m::ctlH) / 2, m::ctlH, m::ctlH};
     button3d(g, cb, Btn::Gray, hovered(cb));
     closeIcon(g, faceOf(cb), col::btnText);
@@ -1968,9 +2414,9 @@ void drawCaptureModal(G& g, float W, float H) {
     w                        = std::round(std::max(w, 360.0f));
     float const h            = m::headerH + 20 + 3 * (m::font + 10) + m::ctlH + 20;
     Rect const  r = centered(W, H, w, h);
-    g.fill(r, col::edge);
+    g.fill(r, gJava ? col::tipLine : col::edge);
     Rect const body = inset(r, 2);
-    g.fill(body, col::panel);
+    g.fill(body, gJava ? col::field : col::panel);
     Rect const hd{body.x, body.y, body.w, m::headerH};
     g.fill(hd, col::header);
     g.fill({hd.x, hd.y + hd.h - 2, hd.w, 2}, col::edge);
@@ -1990,8 +2436,15 @@ void drawCaptureModal(G& g, float W, float H) {
 
 void handleKey(int vk) {
     if (gCapture >= 0) {
-        if (vk == VK_ESCAPE) endCapture(false);
-        else captureDown(vk);
+        if (vk == VK_ESCAPE) {
+            if (gJava && gCaptureKeys.empty()) {
+                options()[static_cast<size_t>(gCapture)].keys.clear();
+                saveConfig();
+            }
+            endCapture(false);
+        } else {
+            captureDown(vk);
+        }
         return;
     }
     if (gEd.target != kNoField) {
@@ -2052,13 +2505,14 @@ void mouseWheel(int dir) {
             return;
         }
     }
-    gScroll = std::clamp(gScroll - dir, 0, gMaxScroll);
+    gScroll = std::clamp(gScroll - (gJava ? 3 : 1) * dir, 0, gMaxScroll);
 }
 
 void drawConfig(Painter& p, float W, float H, float mx, float my) {
     ttf::beginFrame();
+    applyStyle(option(opt::appearance).keys == "java");
     float       k = gPx;
-    G           g{p, k, 15.5f * k / 9.0f};
+    G           g{p, k, (gJava ? 2.0f : 15.5f / 9.0f) * k}; // Java: 2 screen pixels per font pixel
     float const w = W / k, h = H / k;
     float const realX = mx < 0 ? -1 : mx / k, realY = my < 0 ? -1 : my / k;
 
@@ -2073,7 +2527,8 @@ void drawConfig(Painter& p, float W, float H, float mx, float my) {
 
     gHits.clear();
     refreshCombos();
-    bool const modal = gCapture >= 0;
+    bool const modal = gCapture >= 0 && !gJava;
+    gCaptureCancel   = {};
     if (modal) gMx = gMy = -1; // nothing under the dialog reacts
     drawWindow(g, w, h);
     g.flushLayer();
@@ -2191,6 +2646,7 @@ void render(ll::event::AfterUIRenderEvent& event, ContainerScreenController* act
         gDragScroll   = false;
         gHeld         = false;
         gSearch.clear();
+        gSearchOpen   = false;
         gOpenedInGame = true;
         gConfigCloseRequest = false;
         suppress::configVisibility(true); // releases the mouse and shows the arrow
@@ -2213,6 +2669,7 @@ void render(ll::event::AfterUIRenderEvent& event, ContainerScreenController* act
         // without the UI font: the game's smooth font
         bool drawn = false;
         try {
+            if (option(opt::appearance).keys == "java") throw 0; // Java's look: the pixel font
             auto&      game   = ui.mClient.getMinecraftGame_DEPRECATED();
             FontHandle smooth = game.getFontRepository()->getFontFromFontType("smooth");
             if (auto* f = smooth.mDefaultFont.get()) {

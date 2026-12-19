@@ -16,6 +16,7 @@
   "itemscroller.gui.label.reset_hint": "기본값으로 되돌리기",
   "itemscroller.gui.label.no_matches": "일치하는 설정이 없습니다.",
   "itemscroller.gui.label.language_auto": "자동 (게임)",
+  "itemscroller.gui.title.config": "%s 설정 - %s",
   "itemscroller.gui.title.hotkey_capture": "키 지정",
   "itemscroller.gui.button.cancel": "취소",
   "itemscroller.gui.tab.toggles": "토글",
@@ -245,6 +246,8 @@
   "itemscroller.config.comment.portalBreakingRestrictionBlackList": "목록 종류가 1일 때 부수지 못하게 할 블록입니다(쉼표로 구분).",
   "itemscroller.config.name.portalBreakingRestrictionWhiteList": "포털 파괴 제한: 화이트리스트",
   "itemscroller.config.comment.portalBreakingRestrictionWhiteList": "목록 종류가 2일 때 부술 수 있는 블록입니다(쉼표로 구분).",
+  "itemscroller.config.name.appearance": "모양",
+  "itemscroller.config.comment.appearance": "설정 화면의 모양: OreUI(베드락) 또는 Java 스타일.",
   "itemscroller.config.name.language": "언어",
   "itemscroller.config.comment.language": "Item Scroller의 표시 언어입니다(영어, 일본어, 중국어(간체/번체), 한국어). 자동은 게임 언어를 따릅니다(그 밖의 언어는 영어)."
 }

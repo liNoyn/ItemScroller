@@ -16,6 +16,7 @@
   "itemscroller.gui.label.reset_hint": "Reset to the default",
   "itemscroller.gui.label.no_matches": "No settings match.",
   "itemscroller.gui.label.language_auto": "Auto (game)",
+  "itemscroller.gui.title.config": "%s Configs - %s",
   "itemscroller.gui.title.hotkey_capture": "Assign Keys",
   "itemscroller.gui.button.cancel": "Cancel",
   "itemscroller.gui.tab.toggles": "Toggles",
@@ -245,6 +246,8 @@
   "itemscroller.config.comment.portalBreakingRestrictionBlackList": "The items that will be restricted by \"tweakPreventBreakingAdjacentPortal\".",
   "itemscroller.config.name.portalBreakingRestrictionWhiteList": "Portal Breaking Restriction Whitelist",
   "itemscroller.config.comment.portalBreakingRestrictionWhiteList": "The items that will not be restricted by \"tweakPreventBreakingAdjacentPortal\".",
+  "itemscroller.config.name.appearance": "Appearance",
+  "itemscroller.config.comment.appearance": "The look of the config screen: OreUI (Bedrock) or Java.",
   "itemscroller.config.name.language": "Language",
   "itemscroller.config.comment.language": "The language of Item Scroller: English, Japanese, Chinese (simplified / traditional) or Korean. Auto follows the game language (English for the others)."
 }

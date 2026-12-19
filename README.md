@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.10.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.11.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -55,6 +55,7 @@ mods/
    ├─ modmenu.json
    ├─ README.md
    ├─ lang/           ← The texts of the settings screen in each language
+   ├─ gui/            ← The icons of the Java look (from malilib), with their credit
    └─ fonts/          ← The settings screen font (Noto Sans JP), with its license text
 ```
 
@@ -237,7 +238,10 @@ Right-clicking a chest, barrel, or shulker box restocks the listed items into yo
 
 ## Using the Settings Screen
 
-It is the same screen as [MiniHUD](https://github.com/liNoyn/MiniHUD)'s: the layout of the Java Edition's settings screen (malilib), drawn in the look of Bedrock's new UI (OreUI).
+It has two looks, chosen under "Item Scroller" → "Generic" → **Appearance**:
+
+- **OreUI** (default): the same screen as [MiniHUD](https://github.com/liNoyn/MiniHUD)'s, the layout of the Java Edition's settings screen (malilib) drawn in the look of Bedrock's new UI.
+- **Java**: the Java Edition's screen itself, laid out as malilib does it: the whole window, `true` / `false` buttons, the game's pixel font. Close it with Esc. The buttons use the images of a Java Edition installed on this PC (read while the game runs, not shipped with the mod); without one, the mod draws similar buttons itself. The table below describes the OreUI look.
 
 ### Screen Layout
 
@@ -322,6 +326,8 @@ xmake -y
 - [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
 - The texts in `lang/`: partly based on the translations of [Item Scroller](https://github.com/sakura-ryoko/itemscroller) (sakura-ryoko, LGPL-3.0) and TweakerMore (LGPL-3.0).
 - The bundled font in `fonts/`: Noto Sans JP (Google), under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`).
+- The mod icon: the icon of masa's [Item Scroller](https://www.curseforge.com/minecraft/mc-mods/item-scroller) (CurseForge page).
+- The icons in `gui/`: [malilib](https://github.com/maruohon/malilib) by masa (maruohon), LGPL-3.0. The Java look follows its settings screen.
 
 ## License
 

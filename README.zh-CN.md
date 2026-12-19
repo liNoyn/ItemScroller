@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.10.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.11.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -55,6 +55,7 @@ mods/
    ├─ modmenu.json
    ├─ README.md
    ├─ lang/           ← 设置界面等的各语言文本
+   ├─ gui/            ← Java 外观使用的图标（来自 malilib）及其署名
    └─ fonts/          ← 设置界面的字体（Noto Sans JP），附带许可证文本
 ```
 
@@ -237,7 +238,10 @@ mods/
 
 ## 使用设置界面
 
-与 [MiniHUD](https://github.com/liNoyn/MiniHUD) 的界面相同：采用 Java 版设置界面（malilib）的布局，以基岩版新 UI（OreUI）的外观绘制。
+界面有两种外观，在「Item Scroller」→「通用」→ **外观** 中切换：
+
+- **OreUI**（默认）：与 [MiniHUD](https://github.com/liNoyn/MiniHUD) 的界面相同，采用 Java 版设置界面（malilib）的布局，以基岩版新 UI 的外观绘制。
+- **Java**：按 malilib 的布局呈现的 Java 版界面：铺满全屏、`true` / `false` 按钮、游戏的像素字体，按 Esc 关闭。按钮图片在游戏运行时从本机安装的 Java 版中读取（模组本身不附带）；没有安装 Java 版时，由模组绘制相似的按钮。下表说明的是 OreUI 界面。
 
 ### 界面布局
 
@@ -322,6 +326,8 @@ xmake -y
 - [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0)：附带 `modmenu.json`，使 ModMenu 能在游戏内编辑 `itemscroller.json`。
 - `lang/` 中的文本：部分基于 [Item Scroller](https://github.com/sakura-ryoko/itemscroller)（sakura-ryoko，LGPL-3.0）与 TweakerMore（LGPL-3.0）的翻译。
 - `fonts/` 中的附带字体：Noto Sans JP（Google），采用 **SIL Open Font License 1.1**（见 `assets/fonts/THIRD_PARTY_FONTS.md`）。
+- 模组图标：来自 masa 的 [Item Scroller](https://www.curseforge.com/minecraft/mc-mods/item-scroller)（CurseForge 页面）。
+- `gui/` 中的图标：masa (maruohon) 的 [malilib](https://github.com/maruohon/malilib)（LGPL-3.0）。Java 外观参照其设置界面。
 
 ## 许可证
 

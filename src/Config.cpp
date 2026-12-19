@@ -71,6 +71,13 @@ Option HX(char const* name, char const* keys, char const* comment) {
     return o;
 }
 
+// the look of the config screen: "oreui" or "java"
+Option V(char const* name, char const* comment) {
+    Option o{name, Tab::Generic, Kind::Style, comment};
+    o.defKeys = "oreui";
+    return o;
+}
+
 std::vector<Option> build() {
     constexpr Tab G = Tab::Generic, T = Tab::Toggles, X = Tab::TweakerMore, A = Tab::AmaTweaks;
     std::vector<Option> v{
@@ -82,6 +89,7 @@ std::vector<Option> build() {
           "If enabled, then the recipe items are also rendered\nin the crafting recipe view."),
         S("language", "auto",
           "The language of Item Scroller: English, Japanese, Chinese (simplified / traditional) or Korean.\nAuto follows the game language (English for the others)."),
+        V("appearance", "The look of the config screen: OreUI (Bedrock) or Java."),
         B("massCraftInhibitMidUpdates", G, true,
           "Prevent recipe output slot updates in the middle of moving items\nto the crafting grid. This should reduce CPU usage\nbecause of not constantly querying the recipe after every grid change."),
         I("massCraftInterval", 1, 0, 60,
@@ -311,6 +319,7 @@ bool Option::isModified() const {
         return !(hotkey::parse(keys) == hotkey::parse(defKeys));
     case Kind::List:
     case Kind::Language:
+    case Kind::Style:
         return keys != defKeys;
     }
     return false;
@@ -358,7 +367,7 @@ void loadConfig() {
                     else if (o.kind == Kind::Int && v->is_number_integer()) o.i = std::clamp(v->get<int>(), o.min, o.max);
                     else if (o.kind == Kind::Hotkey && v->is_object() && v->contains("keys") && (*v)["keys"].is_string())
                         o.keys = (*v)["keys"].get<std::string>();
-                    else if (o.kind == Kind::Language && v->is_string()) o.keys = v->get<std::string>();
+                    else if ((o.kind == Kind::Language || o.kind == Kind::Style) && v->is_string()) o.keys = v->get<std::string>();
                     else if (o.kind == Kind::List && v->is_array()) {
                         std::string joined;
                         for (auto const& e : *v) {
@@ -385,7 +394,7 @@ void saveConfig() {
             auto& sec = j[tabName(o.tab)];
             if (o.kind == Kind::Bool) sec[o.name] = o.b;
             else if (o.kind == Kind::Int) sec[o.name] = o.i;
-            else if (o.kind == Kind::Language) sec[o.name] = o.keys;
+            else if (o.kind == Kind::Language || o.kind == Kind::Style) sec[o.name] = o.keys;
             else if (o.kind == Kind::List) {
                 auto arr = nlohmann::ordered_json::array();
                 std::string part;

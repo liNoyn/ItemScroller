@@ -1,0 +1,2 @@
+malilib_widgets.png is textures/gui/gui_widgets.png of malilib by masa (maruohon),
+https://github.com/maruohon/malilib, licensed under the GNU LGPL-3.0.

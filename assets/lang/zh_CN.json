@@ -16,6 +16,7 @@
   "itemscroller.gui.label.reset_hint": "恢复默认值",
   "itemscroller.gui.label.no_matches": "没有匹配的设置。",
   "itemscroller.gui.label.language_auto": "自动（游戏）",
+  "itemscroller.gui.title.config": "%s 设置 - %s",
   "itemscroller.gui.title.hotkey_capture": "分配按键",
   "itemscroller.gui.button.cancel": "取消",
   "itemscroller.gui.tab.toggles": "功能开关",
@@ -245,6 +246,8 @@
   "itemscroller.config.comment.portalBreakingRestrictionBlackList": "列表类型为 1 时，禁止破坏的方块（用逗号分隔）。",
   "itemscroller.config.name.portalBreakingRestrictionWhiteList": "传送门破坏限制 - 白名单",
   "itemscroller.config.comment.portalBreakingRestrictionWhiteList": "列表类型为 2 时，允许破坏的方块（用逗号分隔）。",
+  "itemscroller.config.name.appearance": "外观",
+  "itemscroller.config.comment.appearance": "设置界面的外观：OreUI（基岩版）或 Java 版风格。",
   "itemscroller.config.name.language": "语言",
   "itemscroller.config.comment.language": "Item Scroller 的显示语言（英语、日语、中文（简体/繁体）、韩语）。自动将跟随游戏的语言（其他语言使用英语）。"
 }
