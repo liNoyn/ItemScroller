@@ -20,6 +20,7 @@ struct RecipeItem {
     std::string                name;
     std::string                snbt;  // full item data (NBT included), like the Java NBT file
     std::shared_ptr<ItemStack> stack; // live copy for drawing
+    bool                       hashed = true; // key.dataHash is known
     [[nodiscard]] bool empty() const { return key.empty(); }
 };
 

@@ -15,6 +15,7 @@
 #include "Hotkey.h"
 #include "Lang.h"
 #include "Inv.h"
+#include "ItemRequest.h"
 #include "Overlay.h"
 #include "Movement.h"
 #include "Suppress.h"
@@ -255,7 +256,7 @@ int runJob(Ctx& ctx, Job& job, int budget) {
         if (!stack) return 0;
         int amount = job.type == JobType::PullOne ? 1 : static_cast<int>(stack->getMaxStackSize()) - stack->mCount;
         if (amount <= 0) return 0;
-        auto key = inv::keyOf(*stack);
+        auto key = inv::keyOf(*stack, ItemKey::Data::Same);
         return inv::pullInto(ctx, job.slot, key, amount, inv::outsideGroup(ctx.mgr, inv::groupOf(job.slot.collection)), budget);
     }
     case JobType::VertOne:
@@ -278,7 +279,7 @@ void enqueue(JobType type, Slot const& slot, int dir = 0) { gJobs.push_back({typ
 
 void enqueueAll(Ctx& ctx, std::vector<std::string> const& collections, ItemStackBase const* like, JobType type, int dir = 0) {
     std::optional<ItemKey> key;
-    if (like) key = inv::keyOf(*like);
+    if (like) key = inv::keyOf(*like, ItemKey::Data::Same);
     for (auto const& c : collections) {
         int size = ctx.mgr.getContainerSize(c);
         for (int i = 0; i < size; ++i) {
@@ -588,7 +589,7 @@ void processTick(ContainerScreenController& s) {
             if (!cursor.valid()) cursor = {"cursor_items", 0};
             auto const* held = inv::stackAt(*mgr, cursor);
             if (!held) break;
-            auto key = inv::keyOf(*held);
+            auto key = inv::keyOf(*held, ItemKey::Data::Same);
             s._handlePlaceAll(hovered.collection, hovered.index);
             for (auto const& c : inv::outsideGroup(*mgr, inv::groupOf(hovered.collection))) {
                 int size = mgr->getContainerSize(c);
@@ -976,7 +977,7 @@ LL_TYPE_INSTANCE_HOOK(DropSelectedHook, ll::memory::HookPriority::Normal, Contai
     try {
         if (on(opt::modMainToggle) && on(opt::enableShiftDropItems) && hotkey::keyHeld(VK_SHIFT)) {
             if (auto mgr = mContainerManagerController; mgr && !mgr->mContainersClosed) {
-                if (auto const* held = inv::stackAt(*mgr, {"cursor_items", 0})) key = inv::keyOf(*held);
+                if (auto const* held = inv::stackAt(*mgr, {"cursor_items", 0})) key = inv::keyOf(*held, ItemKey::Data::Same);
             }
         }
     } catch (...) {}
@@ -1035,6 +1036,7 @@ bool install() {
     if (!suppress::install()) logger.warn("Hook failed: screen hiding for auto-processed containers");
     if (!tweaks::install()) logger.warn("Hook failed: container contents packet (auto clean / fill timing)");
     if (!ama::install()) logger.warn("Some AmaTweaks hooks failed");
+    if (!request::install()) logger.warn("Hook failed: item request answers (containers without a screen, recipe book crafting)");
     if (!silent::install()) logger.warn("Some silent restock hooks failed");
     if (!netsync::install()) logger.warn("Hook failed: inventory request tracking (mass craft pacing)");
     if (!trading::installHooks()) logger.warn("Hook failed: ScreenController::handleEvent (trade row hover fallback)");
@@ -1047,10 +1049,12 @@ bool install() {
     gRenderListener = bus.emplaceListener<ll::event::AfterUIRenderEvent>(onRender);
     gJoinListener   = bus.emplaceListener<ll::event::ClientJoinLevelEvent>([](ll::event::ClientJoinLevelEvent& ev) {
         auto name = worldNameOf(ev.player());
+        shulker_hint::clear();
         crafting::onWorldJoin(name);
         trading::onWorldJoin(name);
     });
     gExitListener   = bus.emplaceListener<ll::event::ClientExitLevelEvent>([](ll::event::ClientExitLevelEvent&) {
+        shulker_hint::clear();
         crafting::onWorldLeave();
         trading::onWorldLeave();
         overlay::closeConfig();
@@ -1071,6 +1075,7 @@ void uninstall() {
     tweaks::uninstall();
     ama::uninstall();
     silent::uninstall();
+    request::uninstall();
     netsync::uninstall();
     shulker_hint::uninstall();
     name_tags::uninstall();

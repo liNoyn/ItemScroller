@@ -1,7 +1,8 @@
 #pragma once
 
-// tweakAutoRestockInventory without opening the container screen (the way
-// LHolo's client-only material grab works). See SilentRestock.cpp.
+// tweakAutoRestockInventory and TweakerMore's container processors without opening
+// the container screen (the way LHolo's client-only material grab works).
+// See SilentRestock.cpp.
 namespace item_scroller::silent {
 
 bool install();

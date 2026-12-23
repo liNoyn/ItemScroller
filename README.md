@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.11.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.12.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -143,10 +143,12 @@ The recipe list appears to the left of the container. You can remember up to **1
 
 #### About Mass Crafting
 
+- By default it crafts **the way the recipe book does** (`massCraftUseRecipeBook`): straight from the inventory, without filling the grid, which takes far fewer requests than filling the grid.
+- Recipes that are not in the recipe book, recipes that use buckets or honey bottles, and servers that refuse it use the grid instead, automatically.
 - Even if the inventory is full of ingredients, it keeps going while throwing the results away.
 - To stay in sync with the server, it waits for the server's reply and crafts as much as possible in one round trip.
 - When the inventory is full, it stacks the results onto the cursor and then throws them away together.
-- Speed is set by these 3 settings. The defaults are fast enough while making disconnections unlikely.
+- The speed of crafting with the grid is set by these 3 settings (the recipe book way uses only the maximum operations). The defaults are fast enough while making disconnections unlikely.
   | Setting | Meaning | Default | Maximum |
   |---|---|---|---|
   | `massCraftIterations` (crafts per round) | Maximum number of crafts in one round trip | 72 | 256 |
@@ -185,7 +187,10 @@ Found on the "TweakerMore" tab of the settings screen. **All of them are off by 
 
 - There is a setting to exclude ender chests (`…IgnoreEnderChest`).
 - Each one can have its own on/off toggle key (switching it shows the state in the action bar).
-- The screen being processed is not shown; it finishes in an instant.
+- Chests, barrels, shulker boxes, ender chests and villagers are processed **without opening a screen**. Other containers such as hoppers, and servers that refuse this, are processed on a screen that is opened behind the scenes and not shown.
+- You can choose what Auto Clean Container drops: with `autoCleanContainerListType` 1 everything but the blacklist, with 2 only the whitelist (0, the default, drops everything).
+- Whichever of Auto Clean, Auto Fill and Put Back are on are shown at the top right of the screen (turn it off with `containerProcessorHint`).
+- "The same item" means the same enchantments, name and durability as well.
 - When several are on, they are tried in the order auto clean → auto fill → put back existed items, and only the first one that does something runs (same as the Java Edition).
 
 ### Display Features (TweakerMore)
@@ -288,10 +293,10 @@ These points differ from the Java Edition, to fit how Bedrock works.
 
 - **How favorites are saved**: the Java Edition remembers trades by their number, but the number changes when the list is reordered, so this mod remembers them by item type.
 - **Where favorites go**: Bedrock's trading list is split by stage, so favorites move to the top of the first stage (trades in stages that are not unlocked yet stay in their original place).
-- **Screens during automation**: the Java Edition closes the screen within the same tick, but on Bedrock the screen opens briefly behind the scenes (it is not shown). Your character may pause very briefly while this happens.
+- **Screens during automation**: the Java Edition closes the screen within the same tick; this port opens none for most containers and villagers. Where a screen is opened behind the scenes (hoppers and the like), your character may pause very briefly.
 - **Speed check for auto firework use**: the Java Edition has a bug in how it handles the threshold, so this mod judges it as originally intended, with `autoGlideSpeedThreshold` (blocks/second).
 - **Portal orientation**: on Bedrock, a portal's orientation is judged from the arrangement of the blocks around it.
-- **Settings with no effect**: `villagerTradeListRememberScrollPosition`, `clientCraftingFixOn1.12`, `useRecipeCaching`, `massCraftInhibitMidUpdates`, and `enableScrollingStacksFallback` remain in the settings for compatibility, but have no effect on Bedrock.
+- **Settings with no effect**: `villagerTradeListRememberScrollPosition`, `clientCraftingFixOn1.12`, `useRecipeCaching`, `massCraftInhibitMidUpdates`, and `enableScrollingStacksFallback` have no effect on Bedrock, so the settings screen does not show them (they stay in the settings file for compatibility).
 - **Keybind details**: malilib's keybind detail settings (on press / allow other keys, and similar) are fixed to the Java Edition's defaults.
 
 ## Troubleshooting

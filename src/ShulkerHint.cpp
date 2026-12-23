@@ -154,8 +154,11 @@ std::shared_ptr<Info> prepare(ItemStack const& box) {
     return info;
 }
 
-// The box contents only change with a new user data tag; the cache is still
+// The box contents only change with a new user data tag; this cache is still
 // dropped twice a second so a reused address never shows old contents for long.
+// What a box holds is kept by the contents themselves, so that then only their
+// hash is taken again instead of making every item inside anew.
+std::unordered_map<unsigned long long, std::shared_ptr<Info>> gByContents;
 std::unordered_map<CompoundTag const*, std::shared_ptr<Info>> gCache;
 long long                                                      gCacheAt = 0;
 
@@ -168,8 +171,14 @@ std::shared_ptr<Info> infoFor(ItemStack const& box) {
     auto const* key = box.mUserData.get();
     if (!key) return nullptr;
     if (auto it = gCache.find(key); it != gCache.end()) return it->second;
-    inv::RegistryScope registry;
-    auto               info = prepare(box);
+    auto contents = key->hash() * 2 + (on(opt::shulkerBoxItemContentHintCustomNamesOverrideItem) ? 1 : 0);
+    auto it       = gByContents.find(contents);
+    if (it == gByContents.end()) {
+        if (gByContents.size() >= 1024) gByContents.clear();
+        inv::RegistryScope registry;
+        it = gByContents.emplace(contents, prepare(box)).first;
+    }
+    auto info = it->second;
     gCache.emplace(key, info);
     return info;
 }
@@ -564,6 +573,11 @@ ll::event::ListenerPtr gListener;
 ll::event::ListenerPtr gBeforeListener;
 
 } // namespace
+
+void clear() {
+    gCache.clear();
+    gByContents.clear();
+}
 
 bool install() {
     if (!gHook) gHook = SlotItemRenderHook::hook(true) == 0 && SlotOwnerHook::hook(true) == 0;

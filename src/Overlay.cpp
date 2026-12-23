@@ -77,7 +77,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.11.0"
+#define ITEM_SCROLLER_VERSION "0.12.0"
 
 namespace item_scroller::overlay {
 
@@ -1392,6 +1392,7 @@ std::vector<RowDef> const& allRows() {
         for (int i = 0; i < static_cast<int>(all.size()); ++i) {
             auto const& o = all[static_cast<size_t>(i)];
             RowDef      r{i};
+            if (noEffect(static_cast<opt::Id>(i))) continue;
             switch (o.tab) {
             case Tab::Generic:
                 break;
@@ -2686,6 +2687,31 @@ void render(ll::event::AfterUIRenderEvent& event, ContainerScreenController* act
             p.flushText();
         }
         return;
+    }
+
+    // ---- TweakerMore containerProcessorHint ----
+    if (isTop && !active && on(opt::modMainToggle) && on(opt::containerProcessorHint)) {
+        std::vector<std::string> lines;
+        for (auto id : {opt::autoCleanContainer, opt::autoFillContainer, opt::autoPutBackExistedItem}) {
+            if (on(id)) lines.push_back("\xC2\xA7" "7" + lang::tr(std::string("itemscroller.config.name.") + option(id).name));
+        }
+        std::string top;
+        try {
+            top = client->getTopScreenName();
+        } catch (...) {}
+        if (!lines.empty() && top.starts_with("hud_screen")) {
+            lines.insert(lines.begin(), lang::tr("itemscroller.message.container_processors"));
+            float y = 2;
+            for (auto const& line : lines) {
+                float w = p.width(line, 1.0f);
+                p.rect(size.x - w - 6, y - 1, w + 4, 11, 0x80000000);
+                p.text(size.x - w - 4, y, line, 0xFFFFFFFF, true);
+                y += 11;
+            }
+            p.flushRects();
+            p.flushText();
+        }
+        if (!lines.empty()) return;
     }
 
     // ---- container screen overlays ----

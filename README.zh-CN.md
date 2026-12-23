@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.11.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.12.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -143,10 +143,12 @@ mods/
 
 #### 关于大量合成
 
+- 默认**按配方书的方式**合成（`massCraftUseRecipeBook`）：不摆放到合成格，直接用物品栏中的材料成批合成，所需的请求远少于摆放合成格。
+- 配方书中没有的配方、使用桶或蜂蜜瓶的配方，以及服务器拒绝时，会自动改用合成格。
 - 即使物品栏被材料填满，也会一边丢弃产物一边继续。
 - 为与服务器保持同步，会等待服务器的回复，并在一轮往返中尽可能多地合成。
 - 物品栏满时，会将产物叠到光标上再一起丢弃。
-- 速度由以下 3 项设置决定。默认值足够快，同时不易断线。
+- 使用合成格时的速度由以下 3 项设置决定（配方书方式只使用最大操作数）。默认值足够快，同时不易断线。
   | 设置 | 含义 | 默认值 | 最大值 |
   |---|---|---|---|
   | `massCraftIterations`（每轮合成数） | 一轮往返中的最大合成次数 | 72 | 256 |
@@ -185,7 +187,10 @@ mods/
 
 - 有排除末影箱的设置（`…IgnoreEnderChest`）。
 - 每个功能都可以设置自己的开关按键（切换时在动作栏显示状态）。
-- 处理中的界面不会显示；瞬间完成。
+- 箱子、木桶、潜影盒、末影箱与村民**不打开界面**即可处理。漏斗等其他容器，以及服务器拒绝时，会在后台打开界面处理（不会显示）。
+- 可以选择自动清空时丢弃的物品：`autoCleanContainerListType` 为 1 时丢弃黑名单以外的物品，为 2 时只丢弃白名单中的物品（默认 0 为全部丢弃）。
+- 自动清空、自动填充、放回已有物品中已开启的功能会显示在屏幕右上角（可用 `containerProcessorHint` 关闭）。
+- 「相同物品」要求附魔、名称与耐久也相同。
 - 多个功能同时开启时，按自动清空 → 自动填充 → 放回已有物品的顺序尝试，只运行第一个实际执行的功能（与 Java 版相同）。
 
 ### 显示功能（TweakerMore）
@@ -288,10 +293,10 @@ mods/
 
 - **收藏的保存方式**：Java 版按编号记住交易，但列表重排后编号会变，因此本模组按物品种类记住。
 - **收藏的位置**：基岩版的交易列表按阶段划分，因此收藏移到第一阶段的顶部（尚未解锁阶段的交易保持原位）。
-- **自动化期间的界面**：Java 版在同一 tick 内关闭界面，但基岩版界面会在后台短暂打开（不会显示）。期间角色可能会极短暂地停顿。
+- **自动化期间的界面**：Java 版在同一 tick 内关闭界面；本模组对大多数容器与村民不打开界面。在后台打开界面时（漏斗等），角色可能会极短暂地停顿。
 - **自动使用烟花的速度检查**：Java 版在阈值处理上有 bug，因此本模组按原意用 `autoGlideSpeedThreshold`（方块/秒）判断。
 - **传送门方向**：基岩版根据周围方块的排列判断传送门的方向。
-- **无效的设置**：`villagerTradeListRememberScrollPosition`、`clientCraftingFixOn1.12`、`useRecipeCaching`、`massCraftInhibitMidUpdates` 与 `enableScrollingStacksFallback` 为兼容而保留在设置中，但在基岩版上无效。
+- **无效的设置**：`villagerTradeListRememberScrollPosition`、`clientCraftingFixOn1.12`、`useRecipeCaching`、`massCraftInhibitMidUpdates` 与 `enableScrollingStacksFallback` 在基岩版上无效，因此不在设置界面中显示（为兼容仍保留在设置文件中）。
 - **按键绑定详情**：malilib 的按键绑定详情设置（按下时 / 允许其他按键等）固定为 Java 版的默认值。
 
 ## 故障排除

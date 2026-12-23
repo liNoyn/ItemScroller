@@ -7,5 +7,7 @@ namespace item_scroller::shulker_hint {
 
 bool install();
 void uninstall();
+// The items of a world are gone with it: forget the remembered contents.
+void clear();
 
 } // namespace item_scroller::shulker_hint

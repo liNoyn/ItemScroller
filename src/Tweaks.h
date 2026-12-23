@@ -24,6 +24,10 @@ void actionbar(std::string const& text);
 // Hook on the container contents packet (the moment Java processes).
 bool install();
 void uninstall();
+// autoCleanContainer's list: may this item be dropped
+bool mayClean(std::string const& id);
+std::string filledMessage(std::string const& container, std::string const& item, int used, int total);
+std::string putBackMessage(std::string const& container, int moved, int matched);
 // TweakerMore pretty names ("Auto Villager Trade Favorites").
 std::string prettyName(opt::Id id);
 

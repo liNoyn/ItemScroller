@@ -24,13 +24,21 @@ struct Slot {
     bool operator==(Slot const& o) const { return index == o.index && collection == o.collection; }
 };
 
-// Identity of an item for recipes / favorites: namespaced type name + aux value.
+// Which item a stack is: namespaced type name + aux value, and how its data
+// (enchantments, name, damage, box contents) counts.
 struct ItemKey {
-    std::string type;
-    int         aux = 0;
+    enum class Data {
+        Any,         // ignored
+        Same,        // the very same data (Java areStacksEqual)
+        PlainOrSame, // no data worth keeping, or the same data (recipe items)
+    };
+    std::string        type;
+    int                aux      = 0;
+    Data               data     = Data::Any;
+    unsigned long long dataHash = 0; // 0 = no data
 
     [[nodiscard]] bool empty() const { return type.empty(); }
-    bool operator==(ItemKey const& o) const { return aux == o.aux && type == o.type; }
+    bool operator==(ItemKey const& o) const { return aux == o.aux && data == o.data && dataHash == o.dataHash && type == o.type; }
 };
 
 // Everything the UI thread needs to act on the open container screen.
@@ -64,7 +72,8 @@ constexpr char kTradeIn1[]    = "trade2_ingredient1_item";
 constexpr char kTradeIn2[]    = "trade2_ingredient2_item";
 constexpr char kTradeOut[]    = "trade2_result_item";
 
-ItemKey keyOf(ItemStackBase const& stack);
+ItemKey keyOf(ItemStackBase const& stack, ItemKey::Data data = ItemKey::Data::Any);
+unsigned long long dataHash(ItemStackBase const& stack);
 bool    matches(ItemStackBase const& stack, ItemKey const& key);
 std::string displayName(ItemStackBase const& stack);
 
@@ -101,6 +110,9 @@ Slot             hovered(ContainerScreenController& screen);
 int countMatching(ContainerManagerController& mgr, std::vector<std::string> const& collections, ItemKey const& key);
 // room for `key` (max stack `maxStack`) in the collections
 int roomFor(ContainerManagerController& mgr, std::vector<std::string> const& collections, ItemKey const& key, int maxStack);
+
+// The item requests asked for by the calls below so far (each is at least one).
+long long issued();
 
 void autoPlace(Ctx& ctx, Slot const& slot, int amount);
 // shift-click the crafting / trade output: vanilla crafts as many as fit

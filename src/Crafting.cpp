@@ -2,6 +2,7 @@
 // RecipeStorage / RecipePattern / InventoryUtils crafting helpers.
 
 #include "Crafting.h"
+#include "ItemRequest.h"
 #include "NetSync.h"
 
 #include <Windows.h>
@@ -13,16 +14,26 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <functional>
 #include <fstream>
 #include <map>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 
 #include "nlohmann/json.hpp"
 
 #include "mc/client/gui/screens/controllers/ContainerScreenController.h"
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
+#include "ll/api/service/TargetedBedrock.h"
+#include "mc/client/game/ClientInstance.h"
+#include "mc/client/player/LocalPlayer.h"
+#include "mc/world/item/ItemInstance.h"
 #include "mc/world/item/ItemStack.h"
+#include "mc/world/item/crafting/Recipe.h"
+#include "mc/world/item/crafting/RecipeIngredient.h"
+#include "mc/world/item/crafting/Recipes.h"
+#include "mc/world/level/Level.h"
 
 namespace item_scroller::crafting {
 
@@ -60,11 +71,18 @@ struct Job {
     int        lastCrafted = -1;
     long long  stepStartRequests = -1; // netsync::sentRequests() when the last step ran
     int        stepCrafted       = 0;
+    long long  stepIssued        = 0;   // moves asked for by the last step
+    double     issueFactor       = 1.2; // requests really sent per move (a move onto two slots is two)
     int        followUp          = 0;   // frames left to craft right after a refill
     double     requestsPerCraft  = 3.0; // measured, for the mode of the coming step
     double     costPerCraft[2]   = {3.0, 1.5}; // [shift-clicked, thrown]: crafts thrown are stacked on the cursor
     bool       stepDropped       = false;
     bool       lastDropped = false;
+    // crafting the recipe book's way
+    bool                  book      = true; // still possible for this job
+    ::Recipe const*       bookEntry = nullptr;
+    std::shared_ptr<bool> bookWait;         // true until the server answered
+    int                   bookLogs  = 0;
     std::chrono::steady_clock::time_point nextRun{};
 };
 
@@ -89,7 +107,7 @@ nlohmann::json itemToJson(RecipeItem const& i) {
 
 RecipeItem itemOf(ItemStackBase const& s) {
     RecipeItem i;
-    i.key   = inv::keyOf(s);
+    i.key   = inv::keyOf(s, ItemKey::Data::PlainOrSame);
     i.count = s.mCount;
     i.name  = inv::displayName(s);
     i.snbt  = inv::toSnbt(s);
@@ -106,6 +124,8 @@ RecipeItem itemFromJson(nlohmann::json const& j) {
     if (!j.is_object()) return i;
     i.key.type = j.value("id", std::string());
     i.key.aux  = j.value("aux", 0);
+    i.key.data = ItemKey::Data::PlainOrSame; // its hash: ready()
+    i.hashed   = false;
     i.count    = j.value("Count", 1);
     i.name     = j.value("name", i.key.type);
     i.snbt     = j.value("snbt", std::string());
@@ -140,6 +160,20 @@ void load() {
     } catch (...) {
         ItemScrollerMod::getInstance().getSelf().getLogger().warn("Failed to read {}", recipesPath().string());
     }
+}
+
+// The recipe with the data of its items known. Recipes read from the file only
+// have it as text, which needs the item registry (there on the UI thread).
+Recipe const& ready(int index) {
+    auto& r = gRecipes[static_cast<size_t>(index)];
+    auto  hash = [](RecipeItem& i) {
+        if (i.hashed || i.empty()) return;
+        i.hashed = true;
+        if (auto const* stack = displayStack(i)) i.key.dataHash = inv::dataHash(*stack);
+    };
+    for (auto& c : r.cells) hash(c);
+    hash(r.result);
+    return r;
 }
 
 // ---------------------------------------------------------------------------
@@ -236,7 +270,7 @@ void throwAllNonRecipeItems(Ctx& ctx, Recipe const& recipe) {
     for (int i = 0; i < limit; ++i) {
         auto const* s = inv::stackAt(ctx.mgr, gridSlot(i));
         if (!s || inv::matches(*s, recipe.cells[static_cast<size_t>(i)].key)) continue;
-        auto key = inv::keyOf(*s);
+        auto key = inv::keyOf(*s, ItemKey::Data::Same);
         for (auto const& c : inv::collectionNames(ctx.mgr)) {
             if (inv::isExcluded(c)) continue;
             int size = ctx.mgr.getContainerSize(c);
@@ -326,6 +360,173 @@ void oneSetToInventory(Ctx& ctx) {
     if (int n = outputCount(ctx); n > 0) inv::autoPlace(ctx, outputSlot(), n);
 }
 
+// ---------------------------------------------------------------------------
+// Mass craft the recipe book's way: one request crafts a whole stack of results
+// from the ingredients in the inventory, without filling the grid.
+// ---------------------------------------------------------------------------
+
+int           gBookRefused = 0; // in a row by the server of this world
+constexpr int kBookTries   = 3; // then the grid is used
+
+// The game's recipe behind a stored one: the same result from the same grid.
+::Recipe const* findBookEntry(::Recipes const& all, Recipe const& r) {
+    int const side = r.cells.size() == 4 ? 2 : 3;
+    std::vector<ItemStack const*> grid(static_cast<size_t>(side * side), nullptr);
+    int x0 = side, y0 = side, x1 = -1, y1 = -1, filled = 0;
+    for (int i = 0; i < std::min(side * side, static_cast<int>(r.cells.size())); ++i) {
+        auto const& cell = r.cells[static_cast<size_t>(i)];
+        if (cell.empty()) continue;
+        // the containers left over (buckets, bottles) are the grid's business
+        if (cell.key.type.ends_with("_bucket") || cell.key.type == "minecraft:honey_bottle") return nullptr;
+        grid[static_cast<size_t>(i)] = displayStack(cell);
+        if (!grid[static_cast<size_t>(i)]) return nullptr;
+        x0 = std::min(x0, i % side), x1 = std::max(x1, i % side);
+        y0 = std::min(y0, i / side), y1 = std::max(y1, i / side);
+        ++filled;
+    }
+    if (!filled) return nullptr;
+    int const w = x1 - x0 + 1, h = y1 - y0 + 1;
+
+    for (auto const& [id, recipe] : all.mRecipesByNetId.get()) {
+        if (!recipe || recipe->isMultiRecipe() || recipe->mTag->getString() != "crafting_table") continue;
+        auto const& results = recipe->getResultItems();
+        if (results.size() != 1 || !inv::matches(results.front(), {r.result.key.type, r.result.key.aux})
+            || results.front().mCount != r.result.count)
+            continue;
+        auto fits = [&](RecipeIngredient const& want, ItemStack const* have) {
+            if (want.isNull()) return have == nullptr;
+            return have && want.mStackSize <= 1 && recipe->itemValidForRecipe(want, *have, nullptr);
+        };
+        if (recipe->isShapeless()) {
+            std::vector<ItemStack const*> left;
+            for (auto const* s : grid) {
+                if (s) left.push_back(s);
+            }
+            auto const& wants = recipe->mMyIngredients.get();
+            if (wants.size() != left.size()) continue;
+            std::function<bool(size_t)> assign = [&](size_t i) {
+                if (i == wants.size()) return true;
+                for (auto& s : left) {
+                    if (!s || !fits(wants[i], s)) continue;
+                    auto const* taken = std::exchange(s, nullptr);
+                    if (assign(i + 1)) return true;
+                    s = taken;
+                }
+                return false;
+            };
+            if (assign(0)) return recipe;
+            continue;
+        }
+        if (recipe->mWidth != w || recipe->mHeight != h) continue;
+        for (bool mirrored : {false, true}) {
+            bool ok = true;
+            for (int y = 0; y < h && ok; ++y) {
+                for (int x = 0; x < w && ok; ++x) {
+                    ok = fits(recipe->getIngredient(mirrored ? w - 1 - x : x, y), grid[static_cast<size_t>((y0 + y) * side + x0 + x)]);
+                }
+            }
+            if (ok) return recipe;
+        }
+    }
+    return nullptr;
+}
+
+// One packet of crafts. False = not possible this way, use the grid.
+bool bookStep(Ctx& ctx) {
+    if (!on(opt::massCraftUseRecipeBook) || gBookRefused >= kBookTries || !gJob.book) return false;
+    if (gJob.bookWait && *gJob.bookWait) return true;
+    auto now = std::chrono::steady_clock::now();
+    if (!netsync::settled(gJob.actionAt) || now < gJob.nextRun) return true;
+    auto const& r      = gJob.recipe;
+    auto&       logger = ItemScrollerMod::getInstance().getSelf().getLogger();
+    auto        client = ll::service::getClientInstance();
+    auto*       player = client ? client->getLocalPlayer() : nullptr;
+    if (!player || !inv::cursorEmpty(ctx.mgr)) return false;
+    if (!gJob.bookEntry) {
+        gJob.bookEntry = findBookEntry(player->getLevel().getRecipes(), r);
+        if (!gJob.bookEntry) {
+            logger.info("massCraft: {} is not a recipe book recipe, using the grid", r.result.key.type);
+            return gJob.book = false;
+        }
+        logger.info("massCraft: recipe book entry {}", gJob.bookEntry->mRecipeId.get());
+    }
+
+    auto batch = std::make_shared<request::Batch>();
+    batch->loadPlayer(*player);
+    // throwAllCraftingResultsToGround: also the ones picked up again since
+    batch->begin();
+    for (int i = 0; i < 36 && batch->actions() < 8; ++i) {
+        auto const* c = batch->at(request::player(i));
+        if (c && c->stack && inv::matches(*c->stack, r.result.key)) batch->drop(request::player(i), c->count);
+    }
+    if (batch->actions() == 0) batch->discard();
+    std::vector<std::pair<ItemKey, int>>     needs; // per craft
+    std::vector<std::pair<std::string, int>> cells;
+    for (auto const& cell : r.cells) {
+        if (cell.empty()) continue;
+        cells.emplace_back(cell.key.type, cell.key.aux);
+        auto it = std::find_if(needs.begin(), needs.end(), [&](auto const& n) { return n.first == cell.key; });
+        if (it == needs.end()) needs.emplace_back(cell.key, 1);
+        else ++it->second;
+    }
+    // Results go over the cursor: a full inventory has no slot for them.
+    // A third of the grid way's budget: every request here is a craft of a whole
+    // stack that is also thrown.
+    int const     requestsPerPacket = std::max(1, num(opt::massCraftRequestBudget) / 3);
+    int const     perRequest = std::clamp(static_cast<int>(gJob.bookEntry->getResultItems().front().getMaxStackSize()) / std::max(1, r.result.count), 1, 255);
+    int           crafted    = 0;
+    while (batch->requests() < requestsPerPacket) {
+        int crafts = perRequest;
+        for (auto const& [key, n] : needs) {
+            int have = 0;
+            for (int i = 0; i < 36; ++i) {
+                if (auto const* c = batch->at(request::player(i)); c && c->stack && inv::matches(*c->stack, key)) have += c->count;
+            }
+            crafts = std::min(crafts, have / n);
+        }
+        if (crafts <= 0) break;
+        std::vector<std::pair<request::Loc, int>> consume;
+        for (auto const& [key, n] : needs) {
+            int want = n * crafts;
+            for (int i = 0; i < 36 && want > 0; ++i) {
+                auto const* c = batch->at(request::player(i));
+                if (!c || !c->stack || !inv::matches(*c->stack, key)) continue;
+                int take = std::min(want, c->count);
+                consume.emplace_back(request::player(i), take);
+                want -= take;
+            }
+        }
+        batch->begin();
+        if (!batch->craft(*gJob.bookEntry, crafts, cells, consume) || !batch->place(request::created(), request::cursor(), crafts * r.result.count)
+            || !batch->drop(request::cursor(), crafts * r.result.count)) {
+            logger.info("massCraft: could not build a recipe book request, using the grid");
+            return gJob.book = false;
+        }
+        crafted += crafts;
+    }
+    if (batch->actions() == 0) { // out of ingredients
+        gJob.nextRun = now + std::chrono::milliseconds(100);
+        return true;
+    }
+    int requests = batch->requests(), actions = batch->actions();
+    gJob.bookWait = std::make_shared<bool>(true);
+    gJob.nextRun  = now + std::chrono::milliseconds(50 * num(opt::massCraftInterval));
+    bool log      = gJob.bookLogs++ < 6;
+    bool sent     = batch->send([wait = gJob.bookWait, crafted, requests, actions, log](request::Result const& result) {
+        *wait = false;
+        if (log || !result.ok) {
+            ItemScrollerMod::getInstance().getSelf().getLogger().info(
+                "massCraft: recipe book - {} crafts in {} requests, {} actions: {} ({} ms)",
+                crafted, requests, actions, result.ok ? "done" : "refused, code " + std::to_string(result.code), result.ms
+            );
+        }
+        // an item picked up meanwhile changes a slot under the request: try again
+        gBookRefused = result.ok ? 0 : gBookRefused + 1;
+    });
+    if (!sent) return gJob.book = false;
+    return true;
+}
+
 void startJob(JobType type, RecipeItem const& result, Recipe const* recipe = nullptr, int wait = 0) {
     gJob        = Job{};
     gJob.type   = type;
@@ -341,7 +542,8 @@ void startJob(JobType type, RecipeItem const& result, Recipe const* recipe = nul
 // ---------------------------------------------------------------------------
 
 void onWorldJoin(std::string const& worldName) {
-    gWorld = worldName;
+    gWorld       = worldName;
+    gBookRefused = 0;
     load();
 }
 
@@ -496,7 +698,7 @@ void clickRecipe(Ctx& ctx, int id, int button, bool shift, bool dropHeld) {
     }
     bool changed = gSelected != id;
     select(id);
-    auto const& r = gRecipes[static_cast<size_t>(id)];
+    auto const& r = ready(id);
     if (changed) {
         clearGrid(ctx, &r, false);
     } else {
@@ -516,7 +718,7 @@ void clickRecipe(Ctx& ctx, int id, int button, bool shift, bool dropHeld) {
 // InventoryUtils.tryMoveItemsCrafting
 void scrollOverOutput(Ctx& ctx, bool moveToOther, bool modStack, bool modEverything) {
     if (!isCraftingScreen(ctx.mgr)) return;
-    auto const& r   = gRecipes[static_cast<size_t>(gSelected)];
+    auto const& r   = ready(gSelected);
     auto const* out = inv::stackAt(ctx.mgr, outputSlot());
     if (moveToOther) {
         if (out) {
@@ -543,7 +745,7 @@ void rightClickCraftOneStack(Ctx& ctx) {
 // craftEverythingPossibleWithCurrentRecipe
 void craftEverything(Ctx& ctx) {
     if (!isCraftingScreen(ctx.mgr)) return;
-    auto const& r = gRecipes[static_cast<size_t>(gSelected)];
+    auto const& r = ready(gSelected);
     if (!r.valid()) return;
     clearGrid(ctx, &r, false);
     tryMoveItemsToGrid(ctx, r, true);
@@ -552,7 +754,7 @@ void craftEverything(Ctx& ctx) {
 
 void startMassCraft(Ctx& ctx) {
     if (!isCraftingScreen(ctx.mgr) || gJob.type == JobType::MassCraft) return;
-    auto const& r = gRecipes[static_cast<size_t>(gSelected)];
+    auto const& r = ready(gSelected);
     if (!r.valid()) {
         ItemScrollerMod::getInstance().getSelf().getLogger().info("massCraft: selected recipe {} is empty", gSelected + 1);
         return;
@@ -563,7 +765,7 @@ void startMassCraft(Ctx& ctx) {
 
 // moveAllCraftingResultsToOtherInventory
 void moveCraftResults(Ctx& ctx) {
-    auto const& r = gRecipes[static_cast<size_t>(gSelected)];
+    auto const& r = ready(gSelected);
     if (!r.valid()) return;
     for (auto const& c : inv::playerCollections(ctx.mgr)) {
         int size = ctx.mgr.getContainerSize(c);
@@ -577,7 +779,7 @@ void moveCraftResults(Ctx& ctx) {
 
 // throwAllCraftingResultsToGround
 void throwCraftResults(Ctx& ctx) {
-    auto const& r = gRecipes[static_cast<size_t>(gSelected)];
+    auto const& r = ready(gSelected);
     if (r.valid()) dropMatchingInPlayerInventory(ctx, r.result.key);
 }
 
@@ -729,11 +931,13 @@ int tick(Ctx& ctx, int budget) {
         // Exception: right after a refill the result slot only follows the grid on
         // a later frame; crafting then (before the requests leave with the tick)
         // puts refill and craft into the same packet instead of a round trip apart.
+        if (bookStep(ctx)) return 1;
         bool followUp = gJob.followUp > 0;
         if (followUp) --gJob.followUp;
         if (!followUp && !netsync::settled(gJob.actionAt)) return 1;
         auto players       = inv::playerCollections(ctx.mgr);
         int  resultsBefore = inv::countMatching(ctx.mgr, players, r.result.key);
+        long long const issuedAtStart = inv::issued(); // everything until the end of this step is one packet
         throwCraftResults(ctx); // throwAllCraftingResultsToGround
         if (inv::countMatching(ctx.mgr, players, r.result.key) != resultsBefore) gJob.actionAt = netsync::nowMs();
         auto now = std::chrono::steady_clock::now();
@@ -750,6 +954,10 @@ int tick(Ctx& ctx, int budget) {
         // How much one craft costs is measured from what the previous step sent.
         if (gJob.stepStartRequests >= 0 && gJob.stepCrafted > 0) {
             long long used = netsync::sentRequests() - gJob.stepStartRequests;
+            if (used > 0 && gJob.stepIssued > 0) {
+                double sent       = static_cast<double>(used) / static_cast<double>(gJob.stepIssued);
+                gJob.issueFactor = std::max({1.2, sent * 1.1, gJob.issueFactor * 0.9});
+            }
             if (used > 0) {
                 double per            = static_cast<double>(used) / gJob.stepCrafted;
                 double& c = gJob.costPerCraft[gJob.stepDropped ? 1 : 0];
@@ -763,6 +971,9 @@ int tick(Ctx& ctx, int budget) {
         int const     kMaxThrowsPerStep      = std::max(1, num(opt::massCraftThrowLimit));
         int budget  = std::clamp(num(opt::massCraftRequestBudget), 4, kSafeRequestsPerPacket);
         int throws  = 0;
+        // counted as well: small crafts and refills cost more than was measured before,
+        // and a refill of the whole grid still has to fit
+        auto packetFull = [&](int next) { return static_cast<double>(inv::issued() - issuedAtStart + next) * gJob.issueFactor > budget; };
         // A refill + craft round costs about one request per grid slot plus the
         // craft: as many rounds go into one packet as the budget allows.
         int const kMaxRefillsPerStep = std::max(1, budget / 12);
@@ -775,7 +986,7 @@ int tick(Ctx& ctx, int budget) {
         bool dropped = false, refilled = false;
         for (int round = 0; round < 16 && crafted < lim && throws < kMaxThrowsPerStep; ++round) {
             if (!gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) {
-                if (refills++ >= kMaxRefillsPerStep) break;
+                if (refills++ >= kMaxRefillsPerStep || (refilled && packetFull(18))) break;
                 bool grid = gridMatchesRecipe(ctx, r), output = outputMatches(ctx, r.result);
                 throwAllNonRecipeItems(ctx, r);
                 tryMoveItemsToGrid(ctx, r, true);
@@ -797,7 +1008,7 @@ int tick(Ctx& ctx, int budget) {
                 }
             }
             int roundCrafted = 0;
-            while (crafted < lim && throws < kMaxThrowsPerStep && gridMatchesRecipe(ctx, r) && outputMatches(ctx, r.result)) {
+            while (crafted < lim && throws < kMaxThrowsPerStep && !packetFull(4) && gridMatchesRecipe(ctx, r) && outputMatches(ctx, r.result)) {
                 if (!on(opt::massCraftSwapsOnly) && dropOutput(ctx, false)) { // dropStacksWhileHasItem
                     ++throws;
                     dropped = true;
@@ -806,7 +1017,7 @@ int tick(Ctx& ctx, int budget) {
                     continue;
                 }
                 int before = gridTotal(ctx);
-                if (int n = on(opt::massCraftSwapsOnly) ? 0 : throwViaCursor(ctx, r, std::min(lim - crafted, kMaxThrowsPerStep - throws));
+                if (int n = on(opt::massCraftSwapsOnly) ? 0 : throwViaCursor(ctx, r, std::min({lim - crafted, kMaxThrowsPerStep - throws, std::max(1, static_cast<int>(budget / gJob.issueFactor - static_cast<double>(inv::issued() - issuedAtStart)) - 2)}));
                     n > 0) { // no room left: throw it (Java)
                     throws       += n;
                     dropped       = true;
@@ -824,6 +1035,7 @@ int tick(Ctx& ctx, int budget) {
         gJob.nextRun           = now + std::chrono::milliseconds(50 * num(opt::massCraftInterval));
         gJob.stepStartRequests = netsync::sentRequests() ; // this step's requests leave with the next tick
         gJob.stepCrafted       = crafted;
+        gJob.stepIssued        = inv::issued() - issuedAtStart;
         gJob.stepDropped       = dropped;
         if (refilled) gJob.actionAt = netsync::nowMs();
         if (crafted > 0) gJob.actionAt = netsync::nowMs();

@@ -1,16 +1,18 @@
-// tweakAutoRestockInventory without a container screen.
+// Containers worked on without a screen: tweakAutoRestockInventory and TweakerMore's
+// autoCleanContainer / autoFillContainer / autoPutBackExistedItem.
 //
 // The technique follows LHolo's client-only material grab (rometet/LHolo,
 // "UIを開かない"), written anew here: when the player right-clicks a container
-// while restocking applies, the server's ContainerOpen and InventoryContent
+// while one of them applies, the server's ContainerOpen and InventoryContent
 // packets are taken by this mod instead of the UI (no screen is created at
-// all), one ItemStackRequest moves the needed amounts straight from container
-// slots onto the inventory's own non-full stacks, the server's response is
-// applied to the local inventory, and a ContainerClose packet ends the session.
-// When the container holds nothing to restock, the two packets are handed on
-// and the container opens normally (AmaTweaks leaves the GUI open then).
+// all), the moves go out as ItemStackRequests (ItemRequest.h) and a
+// ContainerClose packet ends the session. When there is nothing to restock and
+// nothing else is on, the two packets are handed on and the container opens
+// normally (AmaTweaks leaves the GUI open then).
 #include "SilentRestock.h"
 
+#include "Inv.h"
+#include "ItemRequest.h"
 #include "Lang.h"
 #include "Config.h"
 #include "Tweaks.h"
@@ -19,6 +21,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -50,7 +53,6 @@
 #include "mc/network/packet/NormalTransactionData.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/network/PacketSender.h"
-#include "mc/network/packet/ContainerClosePacket.h"
 #include "mc/network/packet/ContainerOpenPacket.h"
 #include "mc/network/packet/InventoryContentPacket.h"
 #include "mc/network/packet/InventorySlotPacket.h"
@@ -59,7 +61,6 @@
 #include "mc/network/packet/ItemStackResponseInfo.h"
 #include "mc/network/packet/ItemStackResponsePacket.h"
 #include "mc/network/packet/ItemStackResponseSlotInfo.h"
-#include "mc/network/packet/cerealize/types/item_stack_request_cereal/PlaceActionData.h"
 #include "mc/network/packet/cerealize/types/item_stack_request_cereal/SwapActionData.h"
 #include "mc/network/packet/item_stack_request_packet_data/RequestData.h"
 #include "mc/world/ContainerID.h"
@@ -87,66 +88,47 @@ long long nowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-constexpr long long kOpenTimeout = 5000, kContentTimeout = 3000, kRequestTimeout = 3500, kMaxSession = 15000;
-
-struct Source {
-    int                   slot = 0, count = 0;
-    std::string           id, userData;
-    int                   aux = 0;
-    ItemStackNetIdVariant net;
-};
-struct Move {
-    int         src = 0, dst = 0, amount = 0;
-    std::string name;
-};
 struct SlotResult {
     int slot = 0, amount = 0, netRaw = 0;
 };
 
-enum class Phase { Idle, Armed, Open, Ready, Waiting, Apply, Closing };
+constexpr long long kOpenTimeout = 5000, kContentTimeout = 3000, kRequestTimeout = 3500, kMaxSession = 15000;
+
+enum class Phase { Idle, Armed, Open, Ready, Waiting, Closing };
+enum class Work { None, Restock, Clean, Fill, PutBack };
 
 struct Session {
     Phase                              phase = Phase::Idle;
-    long long                          begun = 0, sent = 0;
+    Work                               work  = Work::None;
+    bool                               mayRestock = false, mayProcess = false;
+    long long                          begun = 0;
     ContainerID                        containerId = ContainerID::None;
     SharedTypes::Legacy::ContainerType type        = SharedTypes::Legacy::ContainerType::Container;
     BlockPos                           pos{};
     ActorUniqueID                      owner{};
     ContainerEnumName                  sourceName = ContainerEnumName::LevelEntityContainer;
-    std::vector<Source>                slots;
-    std::vector<Move>                  batch;
-    std::vector<SlotResult>            results;
-    int                                requestRaw = 0;
-    std::vector<std::pair<std::string, int>> done;
+    std::string                        block, title;
+    std::shared_ptr<request::Batch>    batch;
+    std::vector<std::pair<std::string, int>> done; // restocked: name, amount
+    std::vector<int>                   from;       // fill / put back: the inventory slots to empty
+    std::string                        item;       // fill: its name
+    int                                count = 0, queued = 0, packets = 0;
 } gS;
 
-// ---------------------------------------------------------------------------
-std::vector<std::string> restockList() {
-    std::vector<std::string> list;
-    std::string              part;
-    for (char c : option(opt::inventoryRestockList).keys + ",") {
-        if (c == ',') {
-            auto b = part.find_first_not_of(' '), e = part.find_last_not_of(' ');
-            if (b != std::string::npos) {
-                auto id = part.substr(b, e - b + 1);
-                if (id.find(':') == std::string::npos) id = "minecraft:" + id;
-                list.push_back(id);
-            }
-            part.clear();
-        } else part += c;
-    }
-    return list;
-}
+// Refused in a row by the server: after two the screen does these jobs until the
+// world is left. (One can be bad luck: an item picked up at the same moment.)
+int gRefused = 0;
+
 bool listed(std::vector<std::string> const& list, std::string const& id) { return std::find(list.begin(), list.end(), id) != list.end(); }
 
 bool containerBlock(std::string const& id) {
-    return id == "minecraft:chest" || id == "minecraft:trapped_chest" || id == "minecraft:barrel"
+    return id == "minecraft:chest" || id.ends_with("_chest") || id == "minecraft:barrel"
         || (id.starts_with("minecraft:") && id.ends_with("shulker_box"));
 }
 
 // An inventory stack (0..35) of a listed item that is not full.
 bool hasRestockable(LocalPlayer& player) {
-    auto  list = restockList();
+    auto  list = idList(opt::inventoryRestockList);
     auto& inv  = player.getInventory();
     for (int i = 0; i < 36 && i < inv.getContainerSize(); ++i) {
         auto const& s = inv.getItem(i);
@@ -163,15 +145,20 @@ void rejected(char const* why, std::string const& block) {
     logger().info("tweakAutoRestockInventory: not armed ({}, {})", why, block);
 }
 
+bool processorsOn() { return on(opt::autoCleanContainer) || on(opt::autoFillContainer) || on(opt::autoPutBackExistedItem); }
+
 long long gBypassUntil = 0; // the container is being opened normally: do not arm again
 
 void arm(Player& who, Block const* target, BlockPos const& pos) {
     try {
         if (nowMs() < gBypassUntil) return;
-        if (!on(opt::modMainToggle) || !on(opt::tweakAutoRestockInventory) || !target) return;
+        if (!on(opt::modMainToggle) || !target || gS.phase != Phase::Idle) return;
         // onAutoRestockCloseGui off: the screen stays open, so restocking happens in it (Tweaks.cpp)
-        if (!on(opt::onAutoRestockCloseGui)) return;
-        if (GetAsyncKeyState(VK_MENU) & 0x8000) return; // Alt + right click: open it normally
+        bool restock = on(opt::tweakAutoRestockInventory) && on(opt::onAutoRestockCloseGui)
+                    && !(GetAsyncKeyState(VK_MENU) & 0x8000); // Alt + right click: open it normally
+        // restocking in the screen comes first there: leave the others to it as well
+        bool process = gRefused < 2 && processorsOn() && !(on(opt::tweakAutoRestockInventory) && !on(opt::onAutoRestockCloseGui));
+        if (!restock && !process) return;
         auto client = ll::service::getClientInstance();
         auto* local = client ? client->getLocalPlayer() : nullptr;
         // the integrated server has its own Player for the same person
@@ -179,146 +166,247 @@ void arm(Player& who, Block const* target, BlockPos const& pos) {
         auto id = target->getTypeName();
         if (!containerBlock(id)) return;
         bool shulker = id.ends_with("shulker_box");
-        if (on(opt::inventoryRestockOnlyAllowShulkerBox) && !shulker) return rejected("only shulker boxes", id);
-        if (!hasRestockable(*local)) return rejected("no non-full stack of a listed item", id);
-        if (gS.phase != Phase::Idle) return;
+        if (local->isSpectator()) process = false; // ContainerProcessorManager.process skips spectators
+        if (restock) {
+            char const* why = id == "minecraft:ender_chest"                              ? "ender chest"
+                            : on(opt::inventoryRestockOnlyAllowShulkerBox) && !shulker ? "only shulker boxes"
+                            : !hasRestockable(*local)                                  ? "no non-full stack of a listed item"
+                                                                                       : nullptr;
+            if (why) {
+                restock = false;
+                if (!process) return rejected(why, id);
+            }
+        }
+        if (!restock && !process) return;
         gS            = Session{};
         gS.phase      = Phase::Armed;
         gS.begun      = nowMs();
+        gS.mayRestock = restock;
+        gS.mayProcess = process;
+        gS.block      = id;
+        gS.title      = target->buildDescriptionName();
         gS.sourceName = id == "minecraft:barrel" ? ContainerEnumName::BarrelContainer
                       : shulker                  ? ContainerEnumName::ShulkerBoxContainer
                                                  : ContainerEnumName::LevelEntityContainer;
         (void)pos;
-        logger().info("tweakAutoRestockInventory: armed on {}", id);
+        logger().info("silent container: armed on {} (restock {}, processors {})", id, restock, process);
     } catch (...) {}
 }
 
-// The moves of one request: every non-full listed inventory stack takes from one
-// unused container stack of the very same item (same data: rocket flight level).
-std::vector<Move> plan(LocalPlayer& player) {
-    std::vector<Move> moves;
-    auto              list = restockList();
-    auto&             inv  = player.getInventory();
-    std::vector<bool> used(gS.slots.size(), false);
-    std::vector<int>  order;
-    for (int i = 9; i < 36; ++i) order.push_back(i); // as the container screen lists them
-    for (int i = 0; i < 9; ++i) order.push_back(i);
-    for (int i : order) {
-        if (i >= inv.getContainerSize()) continue;
-        auto const& s = inv.getItem(i);
-        if (s.isNull() || !listed(list, s.getTypeName())) continue;
-        int need = static_cast<int>(s.getMaxStackSize()) - s.mCount;
-        if (need <= 0) continue;
-        NetworkItemStackDescriptor mine(s);
-        for (size_t kk = gS.slots.size(); kk-- > 0;) { // from the end, as AutoRestockInventory does
-            size_t      k   = kk;
-            auto const& src = gS.slots[k];
-            if (used[k] || src.id != s.getTypeName() || src.aux != static_cast<int>(s.getAuxValue())) continue;
-            if (src.userData != mine.mUserDataBuffer.get()) continue;
-            used[k] = true;
-            moves.push_back({src.slot, i, std::min(need, src.count), s.getTypeName()});
+void finish(char const* why, bool ok = true) {
+    if (gS.phase == Phase::Idle) return;
+    try {
+        request::closeContainer(gS.containerId, gS.type);
+    } catch (...) {}
+    auto s = std::move(gS); // the messages below must not see a running session
+    gS     = Session{};
+    if (!s.done.empty()) {
+        std::string text;
+        for (size_t i = 0; i < s.done.size(); ++i) {
+            if (i) text += ", ";
+            text += s.done[i].first + " +\xC2\xA7" "a" + std::to_string(s.done[i].second) + "\xC2\xA7" "r";
+        }
+        tweaks::actionbar(lang::tr("itemscroller.message.restocked", {text}));
+    } else if (ok && s.batch) {
+        if (s.work == Work::Clean) {
+            tweaks::actionbar(lang::tr("itemscroller.message.container_cleaned", {std::to_string(s.count), s.title}));
+        } else if (s.work == Work::Fill && s.from.empty()) {
+            tweaks::actionbar(lang::tr("itemscroller.message.fill_not_found"));
+        } else if (s.work == Work::Fill) {
+            int used = 0;
+            for (int i = 0; i < s.batch->containerSize(); ++i) used += s.batch->at({s.sourceName, i}) ? 1 : 0;
+            tweaks::actionbar(tweaks::filledMessage(s.title, s.item, used, s.batch->containerSize()));
+        } else if (s.work == Work::PutBack) {
+            int moved = 0;
+            for (int i : s.from) moved += s.batch->at(request::player(i)) ? 0 : 1;
+            tweaks::actionbar(tweaks::putBackMessage(s.title, moved, static_cast<int>(s.from.size())));
+        }
+    }
+    static char const* const names[] = {"none", "restock", "clean", "fill", "put back"};
+    logger().info("silent container: {} done ({}, {} packets, {} ms)", names[static_cast<int>(s.work)], why, s.packets, nowMs() - s.begun);
+}
+
+std::string nameOf(LocalPlayer& player, int slot) { return inv::displayName(player.getInventory().getItem(slot)); }
+
+// the inventory as the container screen lists it: the hotbar last
+std::vector<int> const& inventoryOrder() {
+    static std::vector<int> const order = [] {
+        std::vector<int> v;
+        for (int i = 9; i < 36; ++i) v.push_back(i);
+        for (int i = 0; i < 9; ++i) v.push_back(i);
+        return v;
+    }();
+    return order;
+}
+
+// Every non-full listed inventory stack takes from one container stack of the
+// very same item (same data: rocket flight level). The rest follows next time.
+bool queueRestock(LocalPlayer& player) {
+    auto& b    = *gS.batch;
+    auto  list = idList(opt::inventoryRestockList);
+    std::vector<bool> used(static_cast<size_t>(b.containerSize()), false);
+    b.begin();
+    gS.queued = 0;
+    for (int i : inventoryOrder()) {
+        auto const* mine = b.at(request::player(i));
+        if (!mine || mine->count >= mine->max || !listed(list, mine->ident.id)) continue;
+        for (int k = b.containerSize(); k-- > 0;) { // from the end, as AutoRestockInventory does
+            auto const* src = b.at({gS.sourceName, k});
+            if (!src || used[static_cast<size_t>(k)] || !(src->ident == mine->ident)) continue;
+            used[static_cast<size_t>(k)] = true;
+            int  n    = std::min(mine->max - mine->count, src->count);
+            auto name = nameOf(player, i);
+            if (!b.place({gS.sourceName, k}, request::player(i), n)) break;
+            auto it = std::find_if(gS.done.begin(), gS.done.end(), [&](auto const& d) { return d.first == name; });
+            if (it != gS.done.end()) it->second += n;
+            else gS.done.emplace_back(name, n);
             break;
         }
     }
-    return moves;
+    return b.actions() > 0;
 }
 
-void sendClose() {
-    try {
-        auto client = ll::service::getClientInstance();
-        if (!client || gS.containerId == ContainerID::None) return;
-        auto packet = MinecraftPackets::createPacket(MinecraftPacketIds::ContainerClose);
-        if (!packet) return;
-        auto& close                 = static_cast<ContainerClosePacket&>(*packet);
-        close.mContainerId          = gS.containerId;
-        close.mContainerType        = gS.type;
-        close.mServerInitiatedClose = false;
-        client->getPacketSender().sendToServer(*packet);
-    } catch (...) {}
+// Drops are entities the server has to make: fewer of them per packet than moves.
+constexpr int kDropsPerPacket = 27, kMovesPerPacket = 64;
+
+// ContainerCleaner.process
+bool queueClean() {
+    auto& b = *gS.batch;
+    b.begin();
+    for (int i = 0; i < b.containerSize() && b.actions() < kDropsPerPacket; ++i) {
+        request::Loc at{gS.sourceName, i};
+        if (auto const* c = b.at(at); c && tweaks::mayClean(c->ident.id) && b.drop(at, c->count)) ++gS.count;
+    }
+    return b.actions() > 0;
 }
 
-void finish(char const* why) {
-    if (gS.phase == Phase::Idle) return;
-    if (gS.containerId != ContainerID::None) sendClose();
-    if (!gS.done.empty()) {
-        std::string text;
-        for (size_t i = 0; i < gS.done.size(); ++i) {
-            if (i) text += ", ";
-            text += gS.done[i].first + " +\xC2\xA7" "a" + std::to_string(gS.done[i].second) + "\xC2\xA7" "r";
+// The inventory slots in gS.from go into the container: onto the same item
+// first, then into empty slots (a shift-click).
+bool queueStore() {
+    auto& b = *gS.batch;
+    b.begin();
+    for (int i : gS.from) {
+        auto from = request::player(i);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int k = 0; k < b.containerSize() && b.actions() < kMovesPerPacket; ++k) {
+                auto const* mine = b.at(from);
+                if (!mine) break;
+                request::Loc to{gS.sourceName, k};
+                auto const*  there = b.at(to);
+                if (pass == 0 ? !there || !(there->ident == mine->ident) || there->count >= mine->max : there != nullptr) continue;
+                b.place(from, to, std::min(mine->count, mine->max - (there ? there->count : 0)));
+            }
         }
-        tweaks::actionbar(lang::tr("itemscroller.message.restocked", {text}));
     }
-    logger().info("tweakAutoRestockInventory: done without a screen ({}, {} ms)", why, nowMs() - gS.begun);
-    gS = Session{};
+    return b.actions() > 0;
 }
 
-bool sendBatch(LocalPlayer& player) {
-    auto moves = plan(player);
-    if (moves.empty()) return false;
-    auto client = ll::service::getClientInstance();
-    if (!client) return false;
-    auto packet = MinecraftPackets::createPacket(MinecraftPacketIds::ItemStackRequest);
-    if (!packet) return false;
-    auto& req = static_cast<ItemStackRequestPacket&>(*packet);
-
-    std::vector<ItemStackRequestPacketData::RequestData> requests(1);
-    auto&                                                 entry = requests.front();
-    ItemStackRequestId                                    id{};
-    id.clientInit();
-    entry.mClientRequestId = id;
-    using Action           = std::remove_reference_t<decltype(*entry.mActions)>::value_type;
-    std::vector<Action> actions(moves.size());
-    auto&               inv = player.getInventory();
-    for (size_t i = 0; i < moves.size(); ++i) {
-        auto const& m   = moves[i];
-        auto const  src = std::find_if(gS.slots.begin(), gS.slots.end(), [&](Source const& s) { return s.slot == m.src; });
-        auto&       place = actions[i].emplace<ItemStackRequestCereal::PlaceActionData>();
-        place.mAmount                                 = static_cast<uchar>(m.amount);
-        place.mSource->mFullContainerName->mName      = gS.sourceName;
-        place.mSource->mFullContainerName->mDynamicId = std::nullopt;
-        place.mSource->mSlot                          = static_cast<uchar>(m.src);
-        place.mSource->mNetIdVariant                  = src->net;
-        place.mDestination->mFullContainerName->mName = ContainerEnumName::CombinedHotbarAndInventoryContainer;
-        place.mDestination->mFullContainerName->mDynamicId = std::nullopt;
-        place.mDestination->mSlot                     = static_cast<uchar>(m.dst);
-        place.mDestination->mNetIdVariant             = inv.getItem(m.dst).mNetIdVariant.get(); // the stack it joins
+// ContainerFiller.process: the item occupying the most inventory slots, if it is
+// the only one with that count and reaches autoFillContainerThreshold.
+void chooseFill(LocalPlayer& player) {
+    bool intoShulker = gS.block.ends_with("shulker_box");
+    std::vector<std::pair<request::Ident, std::vector<int>>> kinds;
+    for (int i : inventoryOrder()) {
+        auto const* c = gS.batch->at(request::player(i));
+        if (!c || (intoShulker && c->ident.id.ends_with("shulker_box"))) continue; // mayPlace
+        auto it = std::find_if(kinds.begin(), kinds.end(), [&](auto const& k) { return k.first == c->ident; });
+        if (it == kinds.end()) kinds.push_back({c->ident, {i}});
+        else it->second.push_back(i);
     }
-    entry.mActions->swap(actions);
-    req.mRequests->swap(requests);
-    gS.batch      = moves;
-    gS.requestRaw = id.mRawId;
-    gS.phase      = Phase::Waiting;
-    gS.sent       = nowMs();
-    client->getPacketSender().sendToServer(*packet);
-    logger().info("tweakAutoRestockInventory: request with {} moves", moves.size());
+    size_t best = static_cast<size_t>(std::max(1, num(opt::autoFillContainerThreshold))) - 1;
+    std::vector<int> const* slots = nullptr;
+    for (auto const& [ident, at] : kinds) {
+        if (at.size() > best) {
+            best  = at.size();
+            slots = &at;
+        } else if (at.size() == best) {
+            slots = nullptr; // not the only most numerous one
+        }
+    }
+    if (!slots) return;
+    gS.from = *slots;
+    gS.item = nameOf(player, slots->front());
+}
+
+// ContainerItemPutBackProcessor.process: every inventory stack whose item, with
+// the same data, also exists in the container.
+void choosePutBack() {
+    auto& b = *gS.batch;
+    for (int i : inventoryOrder()) {
+        auto const* mine = b.at(request::player(i));
+        if (!mine) continue;
+        for (int k = 0; k < b.containerSize(); ++k) {
+            auto const* there = b.at({gS.sourceName, k});
+            if (!there || !(there->ident == mine->ident)) continue;
+            gS.from.push_back(i);
+            break;
+        }
+    }
+}
+
+bool canRestock() {
+    auto& b    = *gS.batch;
+    auto  list = idList(opt::inventoryRestockList);
+    for (int i : inventoryOrder()) {
+        auto const* mine = b.at(request::player(i));
+        if (!mine || mine->count >= mine->max || !listed(list, mine->ident.id)) continue;
+        for (int k = 0; k < b.containerSize(); ++k) {
+            if (auto const* src = b.at({gS.sourceName, k}); src && src->ident == mine->ident) return true;
+        }
+    }
+    return false;
+}
+
+// What to do with the contents that just arrived; false = open the container normally.
+bool chooseWork(LocalPlayer& player) {
+    if (gS.mayRestock) {
+        gS.work = Work::Restock;
+        if (canRestock()) return true;
+    }
+    if (!gS.mayProcess) return false;
+    // a processor that ran ends the processing (ProcessResult.terminated)
+    bool ender = gS.block == "minecraft:ender_chest";
+    if (on(opt::autoCleanContainer) && !(ender && on(opt::autoCleanContainerIgnoreEnderChest))) {
+        gS.work = Work::Clean;
+    } else if (on(opt::autoFillContainer) && !(ender && on(opt::autoFillContainerIgnoreEnderChest))) {
+        gS.work = Work::Fill;
+        chooseFill(player);
+    } else if (on(opt::autoPutBackExistedItem)) {
+        gS.work = Work::PutBack;
+        choosePutBack();
+    } else {
+        return false;
+    }
     return true;
 }
 
-// The server's slot results for the inventory, applied to the local stacks.
-void applyResults(LocalPlayer& player) {
-    auto& inv = player.getInventory();
-    for (auto const& r : gS.results) {
-        if (r.slot < 0 || r.slot >= inv.getContainerSize()) continue;
-        auto const& existing = inv.getItem(r.slot);
-        if (existing.isNull() || r.amount <= existing.mCount) continue;
-        int       added = r.amount - existing.mCount;
-        ItemStack copy(existing);
-        copy.mCount = static_cast<uchar>(r.amount);
-        copy.mNetIdVariant->mVariant = ItemStackNetId(r.netRaw);
-        std::string name;
-        try {
-            name = copy.getHoverName();
-        } catch (...) {}
-        if (name.empty()) name = copy.getTypeName();
-        inv.setItem(r.slot, copy);
-        auto it = std::find_if(gS.done.begin(), gS.done.end(), [&](auto const& d) { return d.first == name; });
-        if (it != gS.done.end()) it->second += added;
-        else gS.done.emplace_back(name, added);
+// Sends the next packet of the job; ends the session when nothing is left.
+void step(LocalPlayer& player) {
+    bool more = gS.work == Work::Restock ? queueRestock(player) : gS.work == Work::Clean ? queueClean() : queueStore();
+    if (!more) {
+        gS.batch->discard();
+        return finish("complete");
     }
-    // never reuse a container stack's net id after a take
-    for (auto const& m : gS.batch) std::erase_if(gS.slots, [&](Source const& s) { return s.slot == m.src; });
-    gS.batch.clear();
-    gS.results.clear();
+    int actions = gS.batch->actions();
+    gS.phase    = Phase::Waiting;
+    ++gS.packets;
+    bool sent = gS.batch->send([](request::Result const& r) {
+        if (gS.phase != Phase::Waiting) return;
+        if (r.ok) {
+            gS.phase = Phase::Ready;
+            gRefused = 0;
+            // go on at once rather than with the next tick
+            auto client = ll::service::getClientInstance();
+            if (auto* local = client ? client->getLocalPlayer() : nullptr) step(*local);
+            return;
+        }
+        if (gS.work != Work::Restock) ++gRefused;
+        gS.done.clear();
+        gS.phase = Phase::Closing;
+        logger().warn("silent container: not carried out ({})", r.code);
+    });
+    if (!sent) return finish("not sent", false);
+    logger().info("silent container: packet {} with {} actions", gS.packets, actions);
 }
 
 // ---------------------------------------------------------------------------
@@ -371,7 +459,7 @@ void armAt(BlockPos const& pos) {
 
 LL_TYPE_INSTANCE_HOOK(ArmPacketHook, ll::memory::HookPriority::Normal, LoopbackPacketSender, &LoopbackPacketSender::$sendToServer, void, Packet& packet) {
     try {
-        if (gS.phase == Phase::Idle && on(opt::tweakAutoRestockInventory)) {
+        if (gS.phase == Phase::Idle && (on(opt::tweakAutoRestockInventory) || processorsOn())) {
             if (packet.getId() == MinecraftPacketIds::InventoryTransaction) {
                 auto& tx = static_cast<InventoryTransactionPacket&>(packet);
                 if (auto* use = std::get_if<ItemUseInventoryTransaction>(&*tx.mVariantTransaction)) {
@@ -414,30 +502,18 @@ LL_TYPE_INSTANCE_HOOK(SilentContentHook, ll::memory::HookPriority::Normal, Legac
     bool consumed = false;
     try {
         if (gS.phase == Phase::Open && gS.containerId == packet.mInventoryId) {
-            gS.slots.clear();
-            int index = 0;
-            for (auto const& desc : *packet.mSlots) {
-                if (index >= 108) break;
-                if (desc.mStackSize > 0 && desc.mImpl && desc.mImpl->isValid()) {
-                    Source s;
-                    s.slot     = index;
-                    s.count    = desc.mStackSize;
-                    s.id       = desc.mImpl->getFullName();
-                    s.aux      = desc.mImpl->getItem().mAuxValue;
-                    s.userData = desc.mUserDataBuffer.get();
-                    s.net      = desc.mNetIdVariant.get();
-                    gS.slots.push_back(std::move(s));
-                }
-                ++index;
-            }
+            inv::RegistryScope registry;
             auto client = ll::service::getClientInstance();
             auto* local = client ? client->getLocalPlayer() : nullptr;
-            if (local && !plan(*local).empty()) {
+            gS.batch    = std::make_shared<request::Batch>();
+            gS.batch->loadContainer(gS.sourceName, packet);
+            if (local) gS.batch->loadPlayer(*local);
+            if (local && chooseWork(*local)) {
                 gS.phase = Phase::Ready;
                 consumed = true;
             } else {
                 // nothing to restock: open the container normally after all
-                logger().info("tweakAutoRestockInventory: nothing to restock, opening the container");
+                logger().info("silent container: nothing to do, opening the container");
                 auto open  = MinecraftPackets::createPacket(MinecraftPacketIds::ContainerOpen);
                 auto saved    = gS;
                 gS            = Session{};
@@ -475,27 +551,6 @@ LL_TYPE_INSTANCE_HOOK(SilentResponseHook, ll::memory::HookPriority::Normal, Clie
                 }
             }
         }
-        if (gS.phase == Phase::Waiting) {
-            for (auto const& resp : *packet.mResponses) {
-                if (resp.mClientRequestId->mRawId != gS.requestRaw) continue;
-                if (resp.mResult != ItemStackNetResult::Success) {
-                    logger().info("tweakAutoRestockInventory: the server refused the request ({})", static_cast<int>(static_cast<ItemStackNetResult>(resp.mResult)));
-                    gS.phase = Phase::Closing;
-                    break;
-                }
-                for (auto const& c : *resp.mContainers) {
-                    auto n = c.mFullContainerName->mName;
-                    if (n != ContainerEnumName::CombinedHotbarAndInventoryContainer && n != ContainerEnumName::HotbarContainer
-                        && n != ContainerEnumName::InventoryContainer)
-                        continue;
-                    for (auto const& slot : *c.mSlots) {
-                        gS.results.push_back({static_cast<int>(slot.mSlot), static_cast<int>(slot.mAmount), slot.mItemStackNetId->mRawId});
-                    }
-                }
-                gS.phase = Phase::Apply;
-                break;
-            }
-        }
     } catch (...) {}
     origin(source, packet);
 }
@@ -520,40 +575,36 @@ void onTick(ll::event::ClientLevelTickEvent&) {
             auto client = ll::service::getClientInstance();
             swapTick(client ? client->getLocalPlayer() : nullptr);
         }
-        if (gS.phase == Phase::Idle) return;
         auto now    = nowMs();
         auto client = ll::service::getClientInstance();
         auto* local = client ? client->getLocalPlayer() : nullptr;
         if (!local) {
-            gS = Session{};
+            gS       = Session{};
+            gRefused = 0; // another world, another server
             return;
         }
-        if (now - gS.begun > kMaxSession) return finish("time limit");
+        if (gS.phase == Phase::Idle) return;
+        if (now - gS.begun > kMaxSession) return finish("time limit", false);
         switch (gS.phase) {
         case Phase::Armed:
             if (now - gS.begun > kOpenTimeout) gS = Session{}; // the container never opened
             return;
         case Phase::Open:
-            if (now - gS.begun > kContentTimeout) finish("no contents");
+            if (now - gS.begun > kContentTimeout) finish("no contents", false);
             return;
-        case Phase::Ready:
-            if (!sendBatch(*local)) finish("restocked");
+        case Phase::Ready: {
+            inv::RegistryScope registry;
+            step(*local);
             return;
-        case Phase::Waiting:
-            if (now - gS.sent > kRequestTimeout) finish("no response");
-            return;
-        case Phase::Apply:
-            applyResults(*local);
-            gS.phase = Phase::Ready; // more stacks to top up from other container stacks?
-            return;
+        }
         case Phase::Closing:
-            finish("refused");
+            finish("refused", false);
             return;
         default:
             return;
         }
     } catch (...) {
-        finish("error");
+        finish("error", false);
     }
 }
 

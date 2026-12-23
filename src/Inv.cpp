@@ -11,6 +11,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/deps/nbt/CompoundTag.h"
 #include "mc/world/containers/controllers/ItemTransferAmount.h"
+#include "mc/world/item/Item.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/item/SaveContext.h"
 #include "mc/world/item/SaveContextFactory.h"
@@ -91,14 +92,35 @@ std::unique_ptr<ItemStack> fromSnbt(std::string const& snbt) {
     }
 }
 
-ItemKey keyOf(ItemStackBase const& stack) {
+unsigned long long dataHash(ItemStackBase const& stack) {
+    auto const* user = stack.mUserData.get();
+    return user && user->size() ? user->hash() : 0;
+}
+
+namespace {
+// nothing would be lost with it: no data, or only the "not damaged" entry
+bool plain(ItemStackBase const& stack) {
+    auto const* user = stack.mUserData.get();
+    if (!user || user->size() == 0) return true;
+    if (user->size() != 1) return false;
+    auto const* damage = user->get("Damage");
+    return damage && damage->getId() == Tag::Type::Int && static_cast<IntTag const*>(damage)->data == 0;
+}
+} // namespace
+
+ItemKey keyOf(ItemStackBase const& stack, ItemKey::Data data) {
     if (stack.isNull() || stack.mCount == 0) return {};
-    return {stack.getTypeName(), static_cast<int>(stack.getAuxValue())};
+    return {stack.getTypeName(), static_cast<int>(stack.getAuxValue()), data, data == ItemKey::Data::Any ? 0 : dataHash(stack)};
 }
 
 bool matches(ItemStackBase const& stack, ItemKey const& key) {
     if (key.empty() || stack.isNull() || stack.mCount == 0) return false;
-    return static_cast<int>(stack.getAuxValue()) == key.aux && stack.getTypeName() == key.type;
+    if (static_cast<int>(stack.getAuxValue()) != key.aux) return false;
+    // the item's own name: getTypeName would make a new string for every slot
+    auto const* item = stack.mItem.get();
+    if (item ? item->mFullName->getString() != key.type : stack.getTypeName() != key.type) return false;
+    if (key.data == ItemKey::Data::Any) return true;
+    return (key.data == ItemKey::Data::PlainOrSame && plain(stack)) || dataHash(stack) == key.dataHash;
 }
 
 std::string displayName(ItemStackBase const& stack) {
@@ -229,14 +251,21 @@ int roomFor(ContainerManagerController& mgr, std::vector<std::string> const& col
     return room;
 }
 
+namespace {
+long long gIssued = 0;
+}
+long long issued() { return gIssued; }
+
 void autoPlace(Ctx& ctx, Slot const& slot, int amount) {
     if (amount <= 0) return;
+    ++gIssued;
     ctx.screen._handleAutoPlace(amount, slot.collection, slot.index);
 }
 
 // Verified in game (v0.1): ContainerScreenController::_handleDropItem with the
 // amount {int tag = TakeType(1); int value (2 = one item, 0 = whole stack); bool}.
 void drop(Ctx& ctx, Slot const& slot, bool one) {
+    ++gIssued;
     std::array<unsigned char, 12> data{};
     data[0] = 1;
     data[4] = one ? 2 : 0;
@@ -248,21 +277,25 @@ void drop(Ctx& ctx, Slot const& slot, bool one) {
 
 bool dropAmount(Ctx& ctx, Slot const& slot, int amount) {
     if (amount <= 0) return false;
+    ++gIssued;
     return ctx.mgr.handleDrop(SlotData(slot.collection, slot.index), requestAmount(amount));
 }
 
 void quickMoveOutput(Ctx& ctx, Slot const& output) {
     if (!stackAt(ctx.mgr, output)) return;
+    gIssued += 2; // the result often goes to two slots
     ctx.screen._handleAutoPlace(64 * 36, output.collection, output.index);
 }
 
 bool takeOutputToCursor(Ctx& ctx, Slot const& output) {
     if (!stackAt(ctx.mgr, output)) return false;
+    ++gIssued;
     return ctx.mgr.handleTakeAll(SlotData("cursor_items", 0), SlotData(output.collection, output.index));
 }
 
 bool place(Ctx& ctx, Slot const& from, int amount, Slot const& to) {
     if (amount <= 0) return false;
+    ++gIssued;
     return ctx.mgr.handlePlaceAmount(SlotData(from.collection, from.index), amount, SlotData(to.collection, to.index));
 }
 

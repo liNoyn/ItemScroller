@@ -17,11 +17,6 @@
                 "description": "Set to true if the server is running the Carpet mod,\nand has the ctrlQCrafting option enabled.\nThis just changes which method Item Scroller uses\nfor the Drop key + Shift + Right click crafting."
               },
               {
-                "key": "/Generic/clientCraftingFixOn1.12",
-                "label": "clientCraftingFixOn1.12",
-                "description": "Enable updating the crafting recipe output directly on the client side.\nThis fixes the quick/mass crafting and right-click-to-craft-a-stack\nfeatures othrwise being broken in 1.12."
-              },
-              {
                 "key": "/Generic/craftingRenderRecipeItems",
                 "label": "craftingRenderRecipeItems",
                 "description": "If enabled, then the recipe items are also rendered\nin the crafting recipe view."
@@ -58,11 +53,6 @@
                 ]
               },
               {
-                "key": "/Generic/massCraftInhibitMidUpdates",
-                "label": "massCraftInhibitMidUpdates",
-                "description": "Prevent recipe output slot updates in the middle of moving items\nto the crafting grid. This should reduce CPU usage\nbecause of not constantly querying the recipe after every grid change."
-              },
-              {
                 "key": "/Generic/massCraftInterval",
                 "label": "massCraftInterval",
                 "description": "The interval in game ticks the massCraft operation is repeated at\n(Bedrock port: 0 = every frame, as fast as possible)",
@@ -89,6 +79,11 @@
                 "description": "Bedrock port: the most crafts massCraft throws out per packet (inventory full).",
                 "min": 1,
                 "max": 64
+              },
+              {
+                "key": "/Generic/massCraftUseRecipeBook",
+                "label": "massCraftUseRecipeBook",
+                "description": "Crafts straight from the inventory like the recipe book, without filling the grid.\nFalls back to the grid when the server refuses it."
               },
               {
                 "key": "/Generic/massCraftSwapsOnly",
@@ -138,19 +133,9 @@
                 "description": "When enabled, the item movement direction depends\non the slots' y-position on screen. Might be derpy with more\ncomplex inventories, use with caution!"
               },
               {
-                "key": "/Generic/useRecipeCaching",
-                "label": "useRecipeCaching",
-                "description": "Enables caching the last used recipe in the crafting\nrecipe output item fetching code. This can help a lot\nwith lowering CPU usage when mass crafting stuff."
-              },
-              {
                 "key": "/Generic/villagerTradeUseGlobalFavorites",
                 "label": "villagerTradeUseGlobalFavorites",
                 "description": "Whether or not global (per-item-type) villager trade\nfavorites should be used."
-              },
-              {
-                "key": "/Generic/villagerTradeListRememberScrollPosition",
-                "label": "villagerTradeListRememberScrollPosition",
-                "description": "Remember and restore the last scroll position in the\ntrade list when re-opening the GUI"
               },
               {
                 "key": "/Toggles/enableCraftingFeatures",
@@ -186,11 +171,6 @@
                 "key": "/Toggles/enableScrollingStacks",
                 "label": "enableScrollingStacks",
                 "description": "Enables moving entire stacks at a time by scrolling over a stack"
-              },
-              {
-                "key": "/Toggles/enableScrollingStacksFallback",
-                "label": "enableScrollingStacksFallback",
-                "description": "Enables a \"fallback\" mode for scrolling entire stacks\n(for example to a vanilla crafting table,\nwhere shift + click doesn't work)."
               },
               {
                 "key": "/Toggles/enableScrollingVillager",
@@ -378,6 +358,13 @@
                 "description": "Ignore ender chest container for autoCleanContainer"
               },
               {
+                "key": "/TweakerMore/autoCleanContainerListType",
+                "label": "autoCleanContainerListType",
+                "description": "Which items \"Auto Clean Container\" may drop.\n0 = everything, 1 = all but the blacklist, 2 = only the whitelist",
+                "min": 0,
+                "max": 2
+              },
+              {
                 "key": "/TweakerMore/autoFillContainer",
                 "label": "autoFillContainer",
                 "description": "Automatically fill the opened container with the most numerous item stack in your inventory\niff the item stack is the only most numerous one\nand then close the container"
@@ -398,6 +385,11 @@
                 "key": "/TweakerMore/autoPutBackExistedItem",
                 "label": "autoPutBackExistedItem",
                 "description": "Automatically put back all items which also exist in the container from your inventory into the container\nand then close the container"
+              },
+              {
+                "key": "/TweakerMore/containerProcessorHint",
+                "label": "containerProcessorHint",
+                "description": "Shows at the top right which of \"Auto Clean Container\", \"Auto Fill Container\"\nand \"Auto Put Back Existed Item\" are on."
               },
               {
                 "key": "/TweakerMore/autoVillagerTradeFavorites",

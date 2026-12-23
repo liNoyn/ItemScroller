@@ -5,6 +5,7 @@
 
 #include "Lang.h"
 #include "Config.h"
+#include "ItemRequest.h"
 #include "Suppress.h"
 #include "Tweaks.h"
 #include "mod/ItemScrollerMod.h"
@@ -13,6 +14,8 @@
 #include <chrono>
 #include <deque>
 #include <fstream>
+#include <map>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <unordered_map>
@@ -51,6 +54,7 @@
 #include "mc/deps/json/Value.h"
 #include "mc/deps/shared_types/legacy/ContainerType.h"
 #include "mc/world/actor/Actor.h"
+#include "mc/world/actor/player/Inventory.h"
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/containers/managers/models/Trade2ContainerManagerModel.h"
 #include "mc/world/item/ItemInstance.h"
@@ -96,6 +100,7 @@ std::unordered_map<long long, VillagerData> gVillagers;
 std::vector<TradeType>                      gGlobal;
 std::string                                 gWorld;
 bool                                        gDirty = false;
+unsigned                                    gFavoritesVersion = 0; // the favorites or the offers changed
 
 enum class Phase { Select, Take, Check };
 
@@ -159,6 +164,7 @@ nlohmann::json toJson(TradeType const& t) {
 }
 
 void load() {
+    ++gFavoritesVersion;
     gVillagers.clear();
     gGlobal.clear();
     gDirty = false;
@@ -508,6 +514,7 @@ bool step(Ctx& ctx) {
 }
 
 void markDirty() {
+    ++gFavoritesVersion;
     gDirty = true;
     save();
 }
@@ -577,6 +584,255 @@ void saveOffers(ClientNetworkHandler* net, NetworkIdentifier const& source, Upda
     gSaved.economy      = p.mUsingEconomyTrade;
 }
 
+// Hands the saved list to the game (again).
+bool replayOffers() {
+    if (!gSaved.net || !gSaved.data || !gSaved.source) return false;
+    auto packet = MinecraftPackets::createPacket(MinecraftPacketIds::UpdateTrade);
+    if (!packet) return false;
+    auto& p                    = static_cast<UpdateTradePacket&>(*packet);
+    auto& payload              = static_cast<UpdateTradePacketPayload&>(p);
+    payload.mContainerId       = gSaved.containerId;
+    payload.mType              = gSaved.type;
+    payload.mDisplayName       = gSaved.displayName;
+    payload.mSize              = gSaved.size;
+    payload.mTraderTier        = gSaved.traderTier;
+    payload.mEntityUniqueID    = gSaved.entity;
+    payload.mLastTradingPlayer = gSaved.lastPlayer;
+    payload.mData->deepCopy(*gSaved.data);
+    payload.mUseNewTradeScreen = gSaved.useNewScreen;
+    payload.mUsingEconomyTrade = gSaved.economy;
+    gResending                 = true;
+    gSaved.net->handle(*gSaved.source, p);
+    gResending = false;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// autoVillagerTradeFavorites without a screen. The trade list is taken when it
+// arrives, so the game opens nothing; every favorite is traded as often as the
+// stock, the ingredients and the room allow with one request per stack of
+// results, and the villager is left again.
+// ---------------------------------------------------------------------------
+
+struct Offer {
+    TradeType type;
+    ItemStack buy[2], sell;
+    int       price[2] = {0, 0};
+    int       netId = 0, left = 0;
+    bool      locked = false;
+};
+
+struct SilentTrade {
+    bool                            active = false;
+    long long                       villager = 0, begun = 0;
+    int                             trades = 0;
+    std::shared_ptr<request::Batch> batch;
+    std::vector<struct Offer>       offers; // the favorites, in their order
+    int                             packets = 0;
+} gSilent;
+// The server refuses a request that puts items onto a slot an unanswered request
+// changed, and every trade adds to the same stacks: one at a time, each sent as
+// soon as the one before is answered.
+constexpr int kRequestsPerPacket = 1;
+int gSilentRefused = 0; // in a row by this world's server: after two the hidden screen trades
+
+int numberIn(CompoundTag const& tag, std::string_view key, int fallback) {
+    auto const* t = tag.get(key);
+    return t ? tagNumber(t) : fallback;
+}
+
+std::vector<Offer> readOffers(CompoundTag const& data, int tier) {
+    std::vector<Offer> out;
+    auto const*        tag = data.get("Recipes");
+    if (!tag || tag->getId() != Tag::Type::List) return out;
+    for (auto const& entry : static_cast<ListTag const&>(*tag)) {
+        if (!entry || entry->getId() != Tag::Type::Compound) continue;
+        auto const& recipe = static_cast<CompoundTag const&>(*entry);
+        Offer       o;
+        auto        item = [&](std::string_view key, ItemStack& to) {
+            auto const* t = recipe.get(key);
+            if (t && t->getId() == Tag::Type::Compound) to = ItemStack::fromTag(static_cast<CompoundTag const&>(*t));
+        };
+        item("buyA", o.buy[0]);
+        item("buyB", o.buy[1]);
+        item("sell", o.sell);
+        // the price of today: demand and discounts included
+        o.price[0] = o.buy[0].isNull() ? 0 : std::max(1, numberIn(recipe, "buyCountA", o.buy[0].mCount));
+        o.price[1] = o.buy[1].isNull() ? 0 : std::max(1, numberIn(recipe, "buyCountB", o.buy[1].mCount));
+        o.netId    = numberIn(recipe, "netId", 0);
+        o.left     = numberIn(recipe, "maxUses", 0) - numberIn(recipe, "uses", 0);
+        o.locked   = numberIn(recipe, "tier", 0) > tier;
+        o.type     = typeOf(recipe);
+        out.push_back(std::move(o));
+    }
+    return out;
+}
+
+// Queues one request of this trade; returns how many trades it makes.
+int queueTrade(request::Batch& batch, Offer const& offer) {
+    if (offer.netId == 0 || offer.sell.isNull() || !offer.price[0]) return 0;
+    auto      sell    = request::identOf(offer.sell);
+    int const perSell = std::max<int>(1, offer.sell.mCount), maxSell = offer.sell.getMaxStackSize();
+    int       n       = std::min({offer.left, maxSell / perSell, 255});
+
+    ItemKey keys[2];
+    auto    pays = [&](int k, int slot) {
+        auto const* c = batch.at(request::player(slot));
+        return c && c->stack && inv::matches(*c->stack, keys[k]) ? c->count : 0;
+    };
+    for (int k = 0; k < 2; ++k) {
+        if (!offer.price[k]) continue;
+        keys[k]  = inv::keyOf(offer.buy[k], ItemKey::Data::PlainOrSame);
+        int have = 0;
+        for (int i = 0; i < 36; ++i) have += pays(k, i);
+        // both ingredients the same item: they share the stock
+        bool shared = k == 1 && keys[0] == keys[1];
+        n = std::min({n, have / (offer.price[k] + (shared ? offer.price[0] : 0)), static_cast<int>(offer.buy[k].getMaxStackSize()) / offer.price[k]});
+    }
+    if (n <= 0) return 0;
+
+    // room for the results, counting the slots the payment empties
+    std::map<int, int> left;
+    for (int k = 0; k < 2; ++k) {
+        int want = offer.price[k] * n;
+        for (int i = 0; i < 36 && want > 0; ++i) {
+            int have = pays(k, i);
+            if (!have) continue;
+            if (!left.contains(i)) left[i] = have;
+            int take = std::min(left[i], want);
+            left[i] -= take;
+            want    -= take;
+        }
+    }
+    int room = 0;
+    for (int i = 0; i < 36; ++i) {
+        auto const* c = batch.at(request::player(i));
+        if (!c || (left.contains(i) && left[i] == 0)) room += maxSell;
+        else if (c->ident == sell) room += std::max(0, maxSell - c->count);
+    }
+    n = std::min(n, room / perSell);
+    if (n <= 0) return 0;
+
+    batch.begin();
+    std::vector<std::pair<request::Loc, int>> consume;
+    for (int k = 0; k < 2; ++k) {
+        int want = offer.price[k] * n;
+        if (!want) continue;
+        consume.emplace_back(request::tradeInput(k), want);
+        for (int i = 0; i < 36 && want > 0; ++i) {
+            int take = std::min(want, pays(k, i));
+            if (take > 0 && !batch.place(request::player(i), request::tradeInput(k), take)) return -1;
+            want -= take;
+        }
+    }
+    if (!batch.trade(offer.netId, n, consume, offer.sell)) return -1;
+    for (int pass = 0; pass < 2; ++pass) { // onto the same item first, then into empty slots
+        for (int i = 0; i < 36; ++i) {
+            auto const* made = batch.at(request::created());
+            if (!made) break;
+            auto const* there = batch.at(request::player(i));
+            if (pass == 0 ? !there || !(there->ident == made->ident) || there->count >= made->max : there != nullptr) continue;
+            if (!batch.place(request::created(), request::player(i), std::min(made->count, made->max - (there ? there->count : 0)))) return -1;
+        }
+    }
+    return batch.at(request::created()) ? -1 : n;
+}
+
+std::string traderName() {
+    std::string name = gSaved.displayName;
+    try {
+        if (!name.empty()) name = getI18n().get(name, nullptr);
+    } catch (...) {}
+    return name.empty() ? std::string("this villager") : name;
+}
+
+void leaveSilently(char const* why) {
+    ItemScrollerMod::getInstance().getSelf().getLogger().info(
+        "autoVillagerTradeFavorites: {} trades in {} packets without a screen ({}, {} ms)", gSilent.trades, gSilent.packets, why, nowMs() - gSilent.begun
+    );
+    gSilent = {};
+    request::closeContainer(gSaved.containerId, gSaved.type);
+}
+
+// Sends the next packet of trades, or leaves when there is nothing more to trade.
+// False = it cannot be done this way.
+bool sendTrades() {
+    auto& logger = ItemScrollerMod::getInstance().getSelf().getLogger();
+    int   trades = 0;
+    for (auto& o : gSilent.offers) {
+        while (o.left > 0 && gSilent.batch->requests() < kRequestsPerPacket) {
+            int n = queueTrade(*gSilent.batch, o);
+            if (n < 0) {
+                logger.warn("autoVillagerTradeFavorites: could not build the request, using the screen");
+                return false;
+            }
+            if (n == 0) break;
+            o.left -= n;
+            trades += n;
+        }
+    }
+    if (trades == 0) {
+        leaveSilently("done");
+        return true;
+    }
+    ++gSilent.packets;
+    return gSilent.batch->send([trades](request::Result const& r) {
+        if (!gSilent.active) return;
+        if (r.ok) {
+            gSilentRefused  = 0;
+            gSilent.trades += trades;
+            if (sendTrades()) return;
+        } else {
+            ++gSilentRefused;
+            ItemScrollerMod::getInstance().getSelf().getLogger().warn("autoVillagerTradeFavorites: refused ({}), using the screen", r.code);
+        }
+        gSilent = {};
+        replayOffers(); // the villager is still open on the server
+    });
+}
+
+// The saved list just arrived: trade without a screen. False = let the game open it.
+bool tradeSilently() {
+    auto& logger = ItemScrollerMod::getInstance().getSelf().getLogger();
+    if (gSilent.active && gSilent.villager == gSaved.entity.rawID) return true; // the list again, after our trades
+    if (gSilentRefused >= 2 || !gSaved.data || !gSaved.useNewScreen) return false;
+    auto  client = ll::service::getClientInstance();
+    auto* player = client ? client->getLocalPlayer() : nullptr;
+    if (!player || !client->getTopScreenName().starts_with("hud_screen")) return false;
+    inv::RegistryScope registry;
+    bool               global = false;
+    auto const*        types  = favoriteTypes(gSaved.entity.rawID, global);
+    auto               offers = readOffers(*gSaved.data, gSaved.traderTier);
+    std::vector<Offer*> picked;
+    if (types) {
+        for (auto const& t : *types) {
+            for (auto& o : offers) {
+                if (!matches(t, o.type) || std::find(picked.begin(), picked.end(), &o) != picked.end()) continue;
+                picked.push_back(&o);
+                break;
+            }
+        }
+    }
+    gSilent          = {};
+    gSilent.active   = true;
+    gSilent.villager = gSaved.entity.rawID;
+    gSilent.begun    = nowMs();
+    if (picked.empty()) {
+        tweaks::actionbar(lang::tr("itemscroller.message.no_favorite", {traderName()}));
+        leaveSilently("no favorite");
+        return true;
+    }
+    for (auto* o : picked) {
+        if (!o->locked) gSilent.offers.push_back(std::move(*o));
+    }
+    gSilent.batch = std::make_shared<request::Batch>();
+    gSilent.batch->loadPlayer(*player);
+    tweaks::actionbar(lang::tr("itemscroller.message.trade_triggered", {traderName()}));
+    if (sendTrades()) return true;
+    gSilent = {};
+    return false;
+}
+
 LL_TYPE_INSTANCE_HOOK(
     TradeOffersHook,
     ll::memory::HookPriority::Normal,
@@ -588,10 +844,14 @@ LL_TYPE_INSTANCE_HOOK(
 ) {
     try {
         auto& payload = const_cast<UpdateTradePacketPayload&>(static_cast<UpdateTradePacketPayload const&>(packet));
-        if (!gResending) saveOffers(this, source, payload);
+        if (!gResending) {
+            saveOffers(this, source, payload);
+            if (on(opt::modMainToggle) && on(opt::enableVillagerTradeFeatures) && on(opt::autoVillagerTradeFavorites) && tradeSilently()) return;
+        }
         if (on(opt::modMainToggle) && on(opt::enableVillagerTradeFeatures)) sortFavoritesFirst(payload);
     } catch (...) {}
     origin(source, packet);
+    ++gFavoritesVersion;
 }
 
 bool gHookInstalled   = false;
@@ -600,7 +860,9 @@ bool gOffersInstalled = false;
 } // namespace
 
 void onWorldJoin(std::string const& worldName) {
-    gWorld = worldName;
+    gWorld         = worldName;
+    gSilent        = {};
+    gSilentRefused = 0;
     load();
 }
 
@@ -693,15 +955,6 @@ void scrollOverOutput(Ctx& ctx, bool moveToOther, bool modStack) {
 }
 
 namespace {
-// The merchant screen's title (the villager's profession), translated.
-std::string screenTitle() {
-    std::string name = gSaved.displayName;
-    try {
-        if (!name.empty()) name = getI18n().get(name, nullptr);
-    } catch (...) {}
-    return name.empty() ? std::string("this villager") : name;
-}
-
 // TweakerMore autoVillagerTradeFavorites (MerchantAutoFavoritesTrader)
 ContainerScreenController* gAutoScreen = nullptr;
 enum class Auto { Idle, Waiting, Trading, Closing, Done } gAuto = Auto::Idle;
@@ -766,11 +1019,11 @@ void autoTrade(Ctx& ctx) {
         );
         auto favs = offers ? favoritesFor(ctx, *offers) : Favorites{};
         if (favs.indices.empty()) {
-            tweaks::actionbar(lang::tr("itemscroller.message.no_favorite", {screenTitle()}));
+            tweaks::actionbar(lang::tr("itemscroller.message.no_favorite", {traderName()}));
             gAuto = Auto::Closing;
             return;
         }
-        tweaks::actionbar(lang::tr("itemscroller.message.trade_triggered", {screenTitle()}));
+        tweaks::actionbar(lang::tr("itemscroller.message.trade_triggered", {traderName()}));
         tradeAllFavorites(ctx);
         gAuto = Auto::Trading;
         return;
@@ -793,24 +1046,8 @@ void resendOffers(Ctx& ctx) {
     gResendPending = false;
     if (!gSaved.net || !gSaved.data || !gSaved.source || gSaved.entity.rawID != villagerId(ctx)) return;
     try {
-        auto packet = MinecraftPackets::createPacket(MinecraftPacketIds::UpdateTrade);
-        if (!packet) return;
-        auto& p              = static_cast<UpdateTradePacket&>(*packet);
-        auto& payload        = static_cast<UpdateTradePacketPayload&>(p);
-        payload.mContainerId = gSaved.containerId;
-        payload.mType        = gSaved.type;
-        payload.mDisplayName = gSaved.displayName;
-        payload.mSize        = gSaved.size;
-        payload.mTraderTier  = gSaved.traderTier;
-        payload.mEntityUniqueID    = gSaved.entity;
-        payload.mLastTradingPlayer = gSaved.lastPlayer;
-        payload.mData->deepCopy(*gSaved.data);
-        payload.mUseNewTradeScreen = gSaved.useNewScreen;
-        payload.mUsingEconomyTrade = gSaved.economy;
         gJobs.clear();
-        gResending = true;
-        gSaved.net->handle(*gSaved.source, p);
-        gResending = false;
+        if (!replayOffers()) return;
         // The screen sized its rows per tier when it opened; with favorites moved
         // between tiers the counts change, so update them and rebuild the rows.
         if (auto* offers = offersOf(ctx.screen)) {
@@ -874,7 +1111,22 @@ int favoriteMark(Ctx& ctx, int tier, int row) {
     auto* offers = offersOf(ctx.screen);
     if (!model || !offers) return 0;
     int  index = model->getTradeIndex(tier, row);
-    auto favs  = favoritesFor(ctx, *offers);
+    // asked for every row in every frame: looked up again only after a change
+    static struct {
+        long long               villager = 0;
+        MerchantRecipe const*   first    = nullptr;
+        size_t                  size     = 0;
+        unsigned                version  = 0;
+        bool                    global   = false;
+        Favorites               favorites;
+    } cache;
+    auto villager = villagerId(ctx);
+    bool global   = on(opt::villagerTradeUseGlobalFavorites);
+    if (cache.villager != villager || cache.first != offers->data() || cache.size != offers->size() || cache.version != gFavoritesVersion
+        || cache.global != global) {
+        cache = {villager, offers->data(), offers->size(), gFavoritesVersion, global, favoritesFor(ctx, *offers)};
+    }
+    auto const& favs = cache.favorites;
     if (std::find(favs.indices.begin(), favs.indices.end(), index) == favs.indices.end()) return 0;
     return favs.global ? 2 : 1;
 }

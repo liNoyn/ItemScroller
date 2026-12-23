@@ -50,6 +50,11 @@ Option L(char const* name, char const* def, char const* comment) {
     o.defKeys = def;
     return o;
 }
+Option LX(char const* name, char const* def, char const* comment) {
+    Option o = L(name, def, comment);
+    o.tab    = Tab::TweakerMore;
+    return o;
+}
 // AmaTweaks FeatureToggle hotkeys (stored as "TweakHotkeys"-like section, same names)
 Option HA(char const* name, char const* comment) {
     Option o{name, Tab::AmaHotkeys, Kind::Hotkey, comment};
@@ -100,6 +105,8 @@ std::vector<Option> build() {
           "Bedrock port: the most inventory requests massCraft puts into one packet.\nThe server disconnects a player whose packet carries too many,\nso each step crafts only as much as fits (measured while crafting).\nRaise it for speed, lower it if you get disconnected.\n(At most 100: 99 passed, 167 in one packet got disconnected on 1.26.60.)"),
         I("massCraftThrowLimit", 64, 1, 64,
           "Bedrock port: the most crafts massCraft throws out per packet\n(when the inventory is full). 9-12 pass, 25 got disconnected\nwith one throw per craft; crafts are now stacked before throwing."),
+        B("massCraftUseRecipeBook", G, true,
+          "Bedrock port: massCraft crafts the way the recipe book does:\nstraight from the inventory, without filling the grid.\nUses the grid when the server refuses it."),
         B("massCraftSwapsOnly", G, false,
           "Uses a newer method of filling the crafting grid,\nusing only swap slot packets.\n\nNote: Due to only using slot swap packets,\nno partial crafts are possible! And also no\nstack splitting will happen, at all."),
         B("modMainToggle", G, true, "Can disable all the functionality of the entire mod"),
@@ -194,6 +201,10 @@ std::vector<Option> build() {
         B("autoCleanContainer", X, false,
           "Automatically drops everything in the opened container\nand then close the container"),
         B("autoCleanContainerIgnoreEnderChest", X, false, "Ignore ender chest container for autoCleanContainer"),
+        IX("autoCleanContainerListType", 0, 0, 2,
+           "The type of the list used for autoCleanContainer: which items may be dropped.\n0 = none, 1 = blacklist, 2 = whitelist"),
+        LX("autoCleanContainerBlackList", "minecraft:undyed_shulker_box", "The items that will never be dropped by autoCleanContainer (list type 1)."),
+        LX("autoCleanContainerWhiteList", "minecraft:undyed_shulker_box", "The only items that will be dropped by autoCleanContainer (list type 2)."),
         B("autoFillContainer", X, false,
           "Automatically fill the opened container with the most numerous item stack in your inventory\niff the item stack is the only most numerous one\nand then close the container"),
         B("autoFillContainerIgnoreEnderChest", X, false, "Ignore ender chest container for autoFillContainer"),
@@ -201,6 +212,8 @@ std::vector<Option> build() {
            "The minimum occupied slot amount for the item to trigger autoFillContainer\ne.g. if you always have 2 slots of firework rocket you can set the value to 3,\nthen your rockets will never be used to fill the container"),
         B("autoPutBackExistedItem", X, false,
           "Automatically put back all items which also exist in the container from your inventory into the container\nand then close the container"),
+        B("containerProcessorHint", X, true,
+          "Shows which of autoCleanContainer, autoFillContainer and autoPutBackExistedItem\nare on, at the top right of the screen"),
         B("autoVillagerTradeFavorites", X, false,
           "Automatically trigger the villagerTradeFavorites feature when a merchant screen is opened\nand then close the merchant screen"),
         B("villagerOfferUsesDisplay", X, false,
@@ -342,6 +355,29 @@ std::vector<Option>& options() {
 }
 
 Option& option(opt::Id id) { return options()[id]; }
+
+bool noEffect(opt::Id id) {
+    return id == opt::villagerTradeListRememberScrollPosition || id == opt::clientCraftingFixOn1_12 || id == opt::useRecipeCaching
+        || id == opt::massCraftInhibitMidUpdates || id == opt::enableScrollingStacksFallback;
+}
+
+std::vector<std::string> idList(opt::Id id) {
+    std::vector<std::string> list;
+    std::string              part;
+    for (char c : option(id).keys + ",") {
+        if (c != ',') {
+            part += c;
+            continue;
+        }
+        auto b = part.find_first_not_of(' '), e = part.find_last_not_of(' ');
+        if (b != std::string::npos) {
+            auto v = part.substr(b, e - b + 1);
+            list.push_back(v.find(':') == std::string::npos ? "minecraft:" + v : v);
+        }
+        part.clear();
+    }
+    return list;
+}
 bool    on(opt::Id id) { return options()[id].b; }
 int     num(opt::Id id) { return options()[id].i; }
 

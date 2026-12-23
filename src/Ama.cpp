@@ -464,23 +464,6 @@ bool safeStepRefuses(Player& player, BlockPos const& pos) {
     return moving && pos.y < player.getFeetBlockPos().y;
 }
 
-std::vector<std::string> idList(opt::Id id) {
-    std::vector<std::string> list;
-    std::string              part;
-    for (char c : option(id).keys + ",") {
-        if (c == ',') {
-            auto b = part.find_first_not_of(' '), e = part.find_last_not_of(' ');
-            if (b != std::string::npos) {
-                auto v = part.substr(b, e - b + 1);
-                if (v.find(':') == std::string::npos) v = "minecraft:" + v;
-                list.push_back(v);
-            }
-            part.clear();
-        } else part += c;
-    }
-    return list;
-}
-
 // UsageRestriction.isAllowed with portalBreakingRestrictionListType (0 none, 1 black, 2 white)
 bool portalBreakAllowed(std::string const& block) {
     switch (num(opt::portalBreakingRestrictionListType)) {

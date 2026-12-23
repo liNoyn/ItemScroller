@@ -13,6 +13,9 @@ void uninstall();
 void reveal(ScreenController const* screen);
 bool hidden(ScreenController const* screen);
 
+// The hidden screen is still being worked on: hide it for longer.
+void keepHidden(ScreenController const* screen);
+
 // True while a hidden screen is open: from its first frame until it is left.
 bool active();
 

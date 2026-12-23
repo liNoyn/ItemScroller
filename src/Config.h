@@ -26,6 +26,7 @@ enum Id : int {
     massCraftIterations,
     massCraftRequestBudget,
     massCraftThrowLimit,
+    massCraftUseRecipeBook,
     massCraftSwapsOnly,
     modMainToggle,
     packetRateLimit,
@@ -86,10 +87,14 @@ enum Id : int {
     // TweakerMore (Fallen-Breath) container / merchant tweaks
     autoCleanContainer,
     autoCleanContainerIgnoreEnderChest,
+    autoCleanContainerListType,
+    autoCleanContainerBlackList,
+    autoCleanContainerWhiteList,
     autoFillContainer,
     autoFillContainerIgnoreEnderChest,
     autoFillContainerThreshold,
     autoPutBackExistedItem,
+    containerProcessorHint,
     autoVillagerTradeFavorites,
     villagerOfferUsesDisplay,
     shulkerBoxItemContentHint,
@@ -169,6 +174,11 @@ struct Option {
 
 std::vector<Option>& options();
 Option&              option(opt::Id id);
+
+// Kept for the config file's sake, without an effect on Bedrock: not shown.
+bool noEffect(opt::Id id);
+// "a, b" of a list option as item ids ("minecraft:" added where missing)
+std::vector<std::string> idList(opt::Id id);
 
 // UI-thread accessors
 bool on(opt::Id id);

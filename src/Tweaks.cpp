@@ -6,6 +6,7 @@
 #include "Lang.h"
 #include "Config.h"
 #include "Crafting.h"
+#include "NetSync.h"
 #include "Suppress.h"
 #include "Trading.h"
 #include "mod/ItemScrollerMod.h"
@@ -14,8 +15,11 @@
 #include <cctype>
 #include <atomic>
 #include <chrono>
+#include <deque>
+#include <functional>
 #include <map>
 #include <optional>
+#include <utility>
 
 #include <Windows.h>
 
@@ -43,6 +47,7 @@ namespace {
 ContainerScreenController* gScreen   = nullptr;
 long long                  gOpenedAt = 0;
 bool                       gDone     = false;
+bool                       gProcessing = false; // a processor's moves are going out
 bool                       gRestockChecked = false; // the restock session ran for this screen
 long long                  gCloseAt  = -1;
 int                        gCloseTries = 0;
@@ -162,23 +167,6 @@ struct RestockSession {
     std::vector<std::pair<std::string, int>> done; // display name, amount
 } gRestock;
 
-std::vector<std::string> restockList() {
-    std::vector<std::string> list;
-    std::string              part;
-    for (char c : option(opt::inventoryRestockList).keys + ",") {
-        if (c == ',') {
-            auto b = part.find_first_not_of(' '), e = part.find_last_not_of(' ');
-            if (b != std::string::npos) {
-                auto id = part.substr(b, e - b + 1);
-                if (id.find(':') == std::string::npos) id = "minecraft:" + id;
-                list.push_back(id);
-            }
-            part.clear();
-        } else part += c;
-    }
-    return list;
-}
-
 bool restockAllowed(Ctx& ctx, std::vector<std::string> const& storage) {
     (void)storage;
     if (GetAsyncKeyState(VK_MENU) & 0x8000) return false; // Alt + right click: open it normally
@@ -189,7 +177,7 @@ bool restockAllowed(Ctx& ctx, std::vector<std::string> const& storage) {
 // The next transfer: a container stack of a listed item the inventory has a
 // non-full stack of; the amount is what the inventory's stacks of it still take.
 bool restockNext(Ctx& ctx, std::vector<std::string> const& storage, RestockReceipt& out) {
-    auto list    = restockList();
+    auto list    = idList(opt::inventoryRestockList);
     auto players = inv::playerCollections(ctx.mgr);
     for (auto const& c : storage) {
         for (int ci = ctx.mgr.getContainerSize(c) - 1; ci >= 0; --ci) { // from the end, as Java does
@@ -267,6 +255,39 @@ void restockStep(Ctx& ctx, std::vector<std::string> const& storage) {
     gRestock.nextAction = now + 100;
 }
 
+// The moves of a processor. They leave a few at a time, each group after the
+// server answered the one before: too many in one packet gets the player disconnected.
+struct Op {
+    Slot slot;
+    bool drop = false;
+};
+std::deque<Op>        gOps;
+std::function<void()> gOpsDone; // the message, once all of them went out
+long long             gOpsAt = 0;
+constexpr int         kDropsPerPacket = 8, kMovesPerPacket = 32;
+
+// true when nothing is left to do
+bool runOps(Ctx& ctx) {
+    if (!netsync::settled(gOpsAt)) return false;
+    int budget = kMovesPerPacket;
+    if (on(opt::rateLimitClickPackets)) budget = std::min(budget, num(opt::packetRateLimit));
+    bool sent = false;
+    while (budget > 0 && !gOps.empty()) {
+        auto op = gOps.front();
+        gOps.pop_front();
+        auto const* st = inv::stackAt(ctx.mgr, op.slot);
+        if (!st) continue;
+        if (op.drop) inv::drop(ctx, op.slot, false);
+        else inv::autoPlace(ctx, op.slot, st->mCount);
+        budget -= op.drop ? kMovesPerPacket / kDropsPerPacket : 1;
+        sent    = true;
+    }
+    if (sent) gOpsAt = nowMs();
+    if (sent || !gOps.empty()) return false;
+    if (gOpsDone) std::exchange(gOpsDone, nullptr)();
+    return true;
+}
+
 // ContainerCleaner.process
 bool clean(Ctx& ctx, std::vector<std::string> const& storage) {
     if (on(opt::autoCleanContainerIgnoreEnderChest) && isEnderChest(ctx)) return false;
@@ -274,13 +295,15 @@ bool clean(Ctx& ctx, std::vector<std::string> const& storage) {
     for (auto const& c : storage) {
         int size = ctx.mgr.getContainerSize(c);
         for (int i = 0; i < size; ++i) {
-            if (inv::stackAt(ctx.mgr, {c, i})) {
-                inv::drop(ctx, {c, i}, false);
+            if (auto const* s = inv::stackAt(ctx.mgr, {c, i}); s && mayClean(s->getTypeName())) {
+                gOps.push_back({{c, i}, true});
                 ++counter;
             }
         }
     }
-    actionbar(lang::tr("itemscroller.message.container_cleaned", {std::to_string(counter), containerTitle(ctx)}));
+    gOpsDone = [counter, title = containerTitle(ctx)] {
+        actionbar(lang::tr("itemscroller.message.container_cleaned", {std::to_string(counter), title}));
+    };
     return true;
 }
 
@@ -297,9 +320,9 @@ bool fill(Ctx& ctx, std::vector<std::string> const& storage) {
         int size = ctx.mgr.getContainerSize(c);
         for (int i = 0; i < size; ++i) {
             if (auto const* s = inv::stackAt(ctx.mgr, {c, i})) {
-                auto key = inv::keyOf(*s);
+                auto key = inv::keyOf(*s, ItemKey::Data::Same);
                 if (intoShulker && key.type.find("shulker_box") != std::string::npos) continue; // mayPlace
-                auto id  = key.type + "#" + std::to_string(key.aux);
+                auto id  = key.type + "#" + std::to_string(key.aux) + "#" + std::to_string(key.dataHash);
                 ++slots[id];
                 keys[id] = key;
                 if (!names.count(id)) names[id] = inv::displayName(*s);
@@ -328,19 +351,19 @@ bool fill(Ctx& ctx, std::vector<std::string> const& storage) {
         int size = ctx.mgr.getContainerSize(c);
         for (int i = 0; i < size; ++i) {
             if (auto const* s = inv::stackAt(ctx.mgr, {c, i}); s && inv::matches(*s, key)) {
-                inv::autoPlace(ctx, {c, i}, s->mCount);
+                gOps.push_back({{c, i}});
             }
         }
     }
-    int used = 0, total = 0;
-    for (auto const& c : storage) {
-        int size = ctx.mgr.getContainerSize(c);
-        total += size;
-        for (int i = 0; i < size; ++i) used += inv::stackAt(ctx.mgr, {c, i}) ? 1 : 0;
-    }
-    // tweakermore.impl.autoFillContainer.container_filled, green when full, gold otherwise
-    std::string pct = std::string(used >= total ? "\xC2\xA7" "a" : "\xC2\xA7" "6") + std::to_string(used) + "/" + std::to_string(total) + "\xC2\xA7" "r";
-    actionbar(lang::tr("itemscroller.message.container_filled", {containerTitle(ctx), names[*bestId], pct}));
+    gOpsDone = [&mgr = ctx.mgr, storage, title = containerTitle(ctx), name = names[*bestId]] {
+        int used = 0, total = 0;
+        for (auto const& c : storage) {
+            int size = mgr.getContainerSize(c);
+            total += size;
+            for (int i = 0; i < size; ++i) used += inv::stackAt(mgr, {c, i}) ? 1 : 0;
+        }
+        actionbar(filledMessage(title, name, used, total));
+    };
     return true;
 }
 
@@ -352,28 +375,26 @@ bool putBack(Ctx& ctx, std::vector<std::string> const& storage) {
         int size = ctx.mgr.getContainerSize(c);
         for (int i = 0; i < size; ++i) {
             if (auto const* s = inv::stackAt(ctx.mgr, {c, i})) {
-                auto key = inv::keyOf(*s);
+                auto key = inv::keyOf(*s, ItemKey::Data::Same);
                 if (std::find(inside.begin(), inside.end(), key) == inside.end()) inside.push_back(key);
             }
         }
     }
-    int matched = 0, moved = 0;
+    std::vector<Slot> from;
     for (auto const& c : inv::playerCollections(ctx.mgr)) {
         int size = ctx.mgr.getContainerSize(c);
         for (int i = 0; i < size; ++i) {
             auto const* s = inv::stackAt(ctx.mgr, {c, i});
-            if (!s) continue;
-            auto key = inv::keyOf(*s);
-            if (std::find(inside.begin(), inside.end(), key) == inside.end()) continue;
-            ++matched;
-            inv::autoPlace(ctx, {c, i}, s->mCount);
-            if (!inv::stackAt(ctx.mgr, {c, i})) ++moved;
+            if (!s || std::find(inside.begin(), inside.end(), inv::keyOf(*s, ItemKey::Data::Same)) == inside.end()) continue;
+            from.push_back({c, i});
+            gOps.push_back({{c, i}});
         }
     }
-    // tweakermore.impl.autoPutBackExistedItem.result, green / gold / red as in Java
-    char const* color = matched > 0 ? (moved == matched ? "\xC2\xA7" "a" : "\xC2\xA7" "6") : "\xC2\xA7" "c";
-    actionbar(lang::tr("itemscroller.message.put_back", {std::string(color) + std::to_string(moved) + "/" + std::to_string(matched) + "\xC2\xA7" "r", containerTitle(ctx)}));
-    ItemScrollerMod::getInstance().getSelf().getLogger().info("autoPutBackExistedItem: {}/{} slots, {} kinds inside", moved, matched, inside.size());
+    gOpsDone = [&mgr = ctx.mgr, from, title = containerTitle(ctx)] {
+        int moved = 0;
+        for (auto const& slot : from) moved += inv::stackAt(mgr, slot) ? 0 : 1;
+        actionbar(putBackMessage(title, moved, static_cast<int>(from.size())));
+    };
     return true;
 }
 
@@ -383,6 +404,30 @@ void message(std::string const& text) {
     try {
         if (auto client = ll::service::getClientInstance()) client->getGuiData()->displayClientMessage(text, std::nullopt, false);
     } catch (...) {}
+}
+
+bool mayClean(std::string const& id) {
+    auto listed = [&](opt::Id list) {
+        auto l = idList(list);
+        return std::find(l.begin(), l.end(), id) != l.end();
+    };
+    switch (num(opt::autoCleanContainerListType)) {
+    case 1: return !listed(opt::autoCleanContainerBlackList);
+    case 2: return listed(opt::autoCleanContainerWhiteList);
+    default: return true;
+    }
+}
+
+// tweakermore.impl.autoFillContainer.container_filled, green when full, gold otherwise
+std::string filledMessage(std::string const& container, std::string const& item, int used, int total) {
+    std::string pct = std::string(used >= total ? "\xC2\xA7" "a" : "\xC2\xA7" "6") + std::to_string(used) + "/" + std::to_string(total) + "\xC2\xA7" "r";
+    return lang::tr("itemscroller.message.container_filled", {container, item, pct});
+}
+
+// tweakermore.impl.autoPutBackExistedItem.result, green / gold / red as in Java
+std::string putBackMessage(std::string const& container, int moved, int matched) {
+    char const* color = matched > 0 ? (moved == matched ? "\xC2\xA7" "a" : "\xC2\xA7" "6") : "\xC2\xA7" "c";
+    return lang::tr("itemscroller.message.put_back", {std::string(color) + std::to_string(moved) + "/" + std::to_string(matched) + "\xC2\xA7" "r", container});
 }
 
 std::string prettyName(opt::Id id) { return lang::tr(std::string("itemscroller.config.name.") + option(id).name); }
@@ -423,6 +468,9 @@ void reset() {
     gCloseTries = 0;
     gRestock    = RestockSession{};
     gRestockChecked = false;
+    gOps.clear();
+    gOpsDone = nullptr;
+    gProcessing = false;
 }
 
 void tick(Ctx& ctx) {
@@ -481,6 +529,14 @@ void tick(Ctx& ctx) {
             }
             return;
         }
+    }
+
+    if (gProcessing) {
+        suppress::keepHidden(&ctx.screen);
+        if (!runOps(ctx)) return;
+        gProcessing = false;
+        gCloseAt    = std::max(nowMs() + kSettleMs, gOpenedAt + kCloseAfterMs);
+        return;
     }
 
     if (gCloseAt >= 0) {
@@ -562,7 +618,7 @@ void tick(Ctx& ctx) {
     if (!close && on(opt::autoFillContainer)) close = fill(ctx, storage);
     if (!close && on(opt::autoPutBackExistedItem)) close = putBack(ctx, storage);
     ItemScrollerMod::getInstance().getSelf().getLogger().info("autoContainer: processed {} ms after open", nowMs() - gOpenedAt);
-    if (close) gCloseAt = std::max(nowMs() + kSettleMs, gOpenedAt + kCloseAfterMs); // let the requests go out first
+    if (close) gProcessing = true; // close once everything went out
     else reveal();
 }
 

@@ -473,6 +473,10 @@ bool entered(ScreenController const* screen) { return screen && gEntered.load() 
 
 bool hidden(ScreenController const* screen) { return screen && gHidden.load() == screen && nowMs() < gDeadline.load(); }
 
+void keepHidden(ScreenController const* screen) {
+    if (hidden(screen)) gDeadline = nowMs() + kMaxHiddenMs;
+}
+
 void configVisibility(bool open) {
     subclassWindow();
     HWND wnd = gWnd;
