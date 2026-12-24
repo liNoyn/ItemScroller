@@ -61,6 +61,8 @@
   "itemscroller.config.comment.massCraftThrowLimit": "背包已满时，一个数据包中最多丢出的合成产物数。",
   "itemscroller.config.name.massCraftUseRecipeBook": "喷射合成 - 使用配方书方式",
   "itemscroller.config.comment.massCraftUseRecipeBook": "像配方书一样直接用背包中的材料合成，不摆放到合成格。\n服务器拒绝时改用合成格。",
+  "itemscroller.config.name.craftingAlternativeIngredients": "合成 - 使用替代材料",
+  "itemscroller.config.comment.craftingAlternativeIngredients": "保存的材料用完后，改用同一配方可用的其他材料（例如活塞可用其他木板）。\n优先使用保存的材料。\n关闭后只使用保存的材料。",
   "itemscroller.config.name.massCraftSwapsOnly": "喷射合成 - 仅使用交换操作",
   "itemscroller.config.comment.massCraftSwapsOnly": "使用一种较新的填充合成槽位的方法，仅使用交换槽数据包。\n注意：由于仅使用交换槽数据包，因此无法进行部分合成！\n不过完全不会发生一组物品分裂成多份物品的情况。",
   "itemscroller.config.name.modMainToggle": "模组主开关",

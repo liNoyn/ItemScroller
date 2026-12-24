@@ -86,6 +86,11 @@
                 "description": "Crafts straight from the inventory like the recipe book, without filling the grid.\nFalls back to the grid when the server refuses it."
               },
               {
+                "key": "/Generic/craftingAlternativeIngredients",
+                "label": "craftingAlternativeIngredients",
+                "description": "When an ingredient of a stored recipe has run out,\nuses another one the recipe takes as well (other planks for a piston).\nOff: only the items the recipe was stored with."
+              },
+              {
                 "key": "/Generic/massCraftSwapsOnly",
                 "label": "massCraftSwapsOnly",
                 "description": "Uses a newer method of filling the crafting grid,\nusing only swap slot packets.\n\nNote: Due to only using slot swap packets,\nno partial crafts are possible! And also no\nstack splitting will happen, at all."

@@ -74,6 +74,7 @@ constexpr char kTradeOut[]    = "trade2_result_item";
 
 ItemKey keyOf(ItemStackBase const& stack, ItemKey::Data data = ItemKey::Data::Any);
 unsigned long long dataHash(ItemStackBase const& stack);
+bool    plain(ItemStackBase const& stack); // no data that would be lost with it
 bool    matches(ItemStackBase const& stack, ItemKey const& key);
 std::string displayName(ItemStackBase const& stack);
 

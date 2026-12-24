@@ -4,9 +4,10 @@
 // Java draws the hint right after ItemRenderer.renderGuiItem. Here every slot
 // item goes through InventoryItemRenderer::_render, which hands the item to an
 // IInventoryItemRendererRenderContext: that context is wrapped, the position the
-// game uses for the box is recorded, and the content item is drawn through the
-// same context, smaller, at the lower-left corner. The text and the fill bar are
-// plain UI drawing and follow when the screen has been drawn.
+// game uses for the box is recorded, and the content item is drawn over it with the
+// overlay's icons once the slots are done, smaller, at the lower-left corner, then
+// the text and the fill bar. (Drawn within the slot's own render, most blocks -
+// pistons, chests, stairs - did not show.)
 
 #include "ShulkerHint.h"
 
@@ -357,16 +358,12 @@ LL_TYPE_INSTANCE_HOOK(
         auto info = infoFor(*real);
         if (!info || !info->enabled) return;
         bool wantMini = (info->allItemSame || info->allItemSameIgnoreNbt) && info->stack;
-        // The slot's textures were picked for the box before this call: content of
-        // another render type (an item in a block's slot) comes out as a white
-        // square there, so it is drawn with the overlay icons instead.
-        bool sameType = wantMini && InventoryItemRenderer::getRenderTypeFromItem(*info->stack) == mItemRenderType;
         if (recording.mPlaced) {
             auto const& box = *recording.mPlaced;
             // the hint is drawn over the screen once it has been drawn
             bool mixed = !info->allItemSameIgnoreNbt && !info->allItemSame;
-            Mark m{box.x, box.y, box.scale, info, false, false, "", false}; // the icon itself is drawn below
-            m.mini = wantMini && !sameType;
+            Mark m{box.x, box.y, box.scale, info, false, false, "", false};
+            m.mini = wantMini;
             m.bar = (!mixed || on(opt::shulkerBoxItemContentHintShowBarOnMixed)) && 0 < info->fillRatio && info->fillRatio < 1;
             if (!info->allItemSame) {
                 m.text        = info->allItemSameIgnoreNbt ? "*" : "...";
@@ -374,54 +371,6 @@ LL_TYPE_INSTANCE_HOOK(
             }
             std::lock_guard lock(gMarksMutex);
             if (gView) gByView[gView].pending.push_back(std::move(m));
-        }
-        // renderMiniItem: the game draws the content in this slot once more, smaller,
-        // at the lower-left corner: the renderer's item and the owner's placement are
-        // swapped for that call and put back afterwards.
-        if (wantMini && sameType) {
-            auto& o      = const_cast<InventoryItemRenderOwnerData&>(owner);
-            float k      = num(opt::shulkerBoxItemContentHintScale) / 100.0f;
-            float oldX   = o.mScreenAlignedX, oldY = o.mScreenAlignedY, oldScale = o.mScale;
-            int   oldZ   = o.mZOrder;
-            ItemStack oldItem  = mItemInstance;
-            auto      oldType  = mItemRenderType;
-            int       oldId    = mItemId, oldAux = mAuxVal;
-            bool      oldGlint = mIsEnchanted;
-            bool      oldShow  = mIsShowPickup;
-            auto      oldPick  = mPickupTime.get();
-            auto      oldCache = mCachedProperties.get();
-            WeakPtr<Item> oldPtr = mItem.get();
-            ItemStack const& c = *info->stack;
-            try {
-                o.mScreenAlignedY = oldY + kSlot * oldScale * (1 - k);
-                o.mScale          = oldScale * k;
-                o.mZOrder         = oldZ; // the box's own layer: tooltips stay on top
-                mItemInstance     = c;
-                mItemRenderType   = InventoryItemRenderer::getRenderTypeFromItem(c);
-                mItemId           = c.getId();
-                mAuxVal           = c.getAuxValue();
-                mIsEnchanted      = false;
-                mIsShowPickup     = false; // no pickup bounce for the hint
-                // long ago, so no bounce is in progress whichever of them the renderer reads
-                mPickupTime       = std::chrono::steady_clock::now() - std::chrono::hours(1);
-                mCachedProperties->mIsShowPickup = false;
-                mCachedProperties->mRawPickUpTime = std::chrono::duration_cast<std::chrono::milliseconds>(mPickupTime.get().time_since_epoch()).count();
-                mItem             = c.mItem;
-                origin(ctx, owner, pass);
-            } catch (...) {}
-            o.mScreenAlignedX = oldX;
-            o.mScreenAlignedY = oldY;
-            o.mScale          = oldScale;
-            o.mZOrder         = oldZ;
-            mItemInstance     = oldItem;
-            mItemRenderType   = oldType;
-            mItemId           = oldId;
-            mAuxVal           = oldAux;
-            mIsEnchanted      = oldGlint;
-            mIsShowPickup     = oldShow;
-            mPickupTime       = oldPick;
-            mCachedProperties = oldCache;
-            mItem             = oldPtr;
         }
     } catch (...) {}
 }

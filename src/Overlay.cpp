@@ -77,7 +77,7 @@
 #include "mc/world/containers/managers/controllers/ContainerManagerController.h"
 #include "mc/world/item/ItemStack.h"
 
-#define ITEM_SCROLLER_VERSION "0.12.0"
+#define ITEM_SCROLLER_VERSION "0.12.1"
 
 namespace item_scroller::overlay {
 
@@ -148,7 +148,7 @@ struct Painter {
         // Vanilla slots draw block models and flat item sprites inside a shared-mesh
         // batch bound to the terrain / item atlas; drawn directly, block cubes lose
         // faces. Everything else (glint, banners, heads ...) uses the direct path.
-        constexpr int kBlock = 0, kFlat = 2;
+        constexpr int kBlock = 0, kFlat = 2, kHead = 1000;
         std::vector<int> chunks(list.size(), -1);
         for (size_t i = 0; i < list.size(); ++i) {
             auto const* stack = std::get<0>(list[i]);
@@ -156,6 +156,9 @@ struct Painter {
             try {
                 bool glint = stack->mItem->isGlint(*stack);
                 chunks[i]  = glint ? -2 : static_cast<int>(InventoryItemRenderer::getRenderTypeFromItem(*stack));
+                // heads count as blocks but are not on the terrain atlas
+                auto name = stack->getTypeName();
+                if (chunks[i] == kBlock && (name.ends_with("_skull") || name.ends_with("_head"))) chunks[i] = kHead;
             } catch (...) {
                 chunks[i] = -2;
             }

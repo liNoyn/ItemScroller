@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.12.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.12.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -145,6 +145,7 @@ mods/
 
 - 初期設定では**レシピ本と同じ方式**でクラフトします（`massCraftUseRecipeBook`）。材料を枠に並べず、インベントリから直接まとめて作るので、枠に並べる方式より少ない通信で済みます。
 - レシピ本にないレシピ、バケツやハチミツ入りの瓶を使うレシピ、サーバーが受け付けない場合は、自動で枠に並べる方式になります。
+- 登録した材料がなくなると、**同じレシピで使える別の材料**に切り替えます（ピストンなら別の種類の板材）。枠への補充でも同じです。登録した材料だけを使うには `craftingAlternativeIngredients` をオフにします。
 - インベントリが材料で満杯でも、完成品を投げ捨てながら続けます。
 - サーバーとのやり取りがずれないよう、サーバーの返事を待ちながら、1 往復でできるだけ多くクラフトします。
 - インベントリが満杯のときは、完成品をカーソルに重ねてからまとめて投げ捨てます。

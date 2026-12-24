@@ -97,7 +97,6 @@ unsigned long long dataHash(ItemStackBase const& stack) {
     return user && user->size() ? user->hash() : 0;
 }
 
-namespace {
 // nothing would be lost with it: no data, or only the "not damaged" entry
 bool plain(ItemStackBase const& stack) {
     auto const* user = stack.mUserData.get();
@@ -106,7 +105,6 @@ bool plain(ItemStackBase const& stack) {
     auto const* damage = user->get("Damage");
     return damage && damage->getId() == Tag::Type::Int && static_cast<IntTag const*>(damage)->data == 0;
 }
-} // namespace
 
 ItemKey keyOf(ItemStackBase const& stack, ItemKey::Data data) {
     if (stack.isNull() || stack.mCount == 0) return {};

@@ -16,7 +16,6 @@
 #include <chrono>
 #include <functional>
 #include <fstream>
-#include <map>
 #include <memory>
 #include <unordered_map>
 #include <utility>
@@ -41,6 +40,7 @@ namespace {
 
 std::array<Recipe, kTotal> gRecipes;
 int                        gSelected = 0;
+::Recipe const*            gBook     = nullptr; // the game's recipe behind the one in use, see resolved()
 bool                       gDirty    = false;
 std::string                gWorld; // "" = global file
 
@@ -189,15 +189,103 @@ bool outputMatches(Ctx& ctx, RecipeItem const& result) {
     return out && inv::matches(*out, result.key);
 }
 
-int maxStackOf(Ctx& ctx, ItemKey const& key) {
-    for (auto const& c : inv::playerCollections(ctx.mgr)) {
-        int size = ctx.mgr.getContainerSize(c);
-        for (int i = 0; i < size; ++i) {
-            if (auto const* s = inv::stackAt(ctx.mgr, {c, i}); s && inv::matches(*s, key)) return s->getMaxStackSize();
+// ---------------------------------------------------------------------------
+// Which item goes into which cell. A cell takes its stored item and, where the
+// game's recipe allows it, others (any planks for a piston). The stored items
+// are used first; a cell whose item has run out changes to another one.
+// ---------------------------------------------------------------------------
+
+// Can this go into the cell instead of the stored item? Only items without data
+// of their own (no enchanted or renamed ones), and never the result itself.
+bool substitutes(Recipe const& r, size_t cell, ItemStackBase const& s) {
+    if (cell >= r.wants.size() || !r.wants[cell] || !gBook || !inv::plain(s)) return false;
+    if (s.getTypeName() == r.result.key.type) return false;
+    return gBook->itemValidForRecipe(*r.wants[cell], static_cast<ItemStack const&>(s), nullptr);
+}
+
+bool fitsCell(Recipe const& r, size_t cell, ItemStackBase const& s) {
+    return inv::matches(s, r.cells[cell].key) || (!r.cells[cell].empty() && substitutes(r, cell, s));
+}
+
+struct Kind {
+    ItemKey              key;
+    ItemStackBase const* sample = nullptr; // valid until something is moved
+    int                  count  = 0;
+    int                  used   = 0; // cells it goes into
+};
+
+struct Plan {
+    std::vector<Kind> kinds;
+    std::vector<int>  cells; // the kind of each cell, -1 = empty cell
+
+    explicit Plan(Recipe const& r) {
+        for (auto const& c : r.cells) {
+            if (!c.empty() && find(c.key) < 0) kinds.push_back({c.key});
         }
     }
-    return 64;
-}
+    int find(ItemKey const& key) const {
+        for (size_t k = 0; k < kinds.size(); ++k) {
+            if (kinds[k].key == key) return static_cast<int>(k);
+        }
+        return -1;
+    }
+    int find(ItemStackBase const& s) const {
+        for (size_t k = 0; k < kinds.size(); ++k) {
+            if (inv::matches(s, kinds[k].key)) return static_cast<int>(k);
+        }
+        return -1;
+    }
+    void add(Recipe const& r, ItemStackBase const& s, int count) {
+        int k = find(s);
+        if (k < 0) {
+            bool wanted = false;
+            for (size_t i = 0; i < r.wants.size() && !wanted; ++i) wanted = substitutes(r, i, s);
+            if (!wanted) return;
+            k = static_cast<int>(kinds.size());
+            kinds.push_back({inv::keyOf(s, ItemKey::Data::PlainOrSame)});
+        }
+        kinds[static_cast<size_t>(k)].sample = &s;
+        kinds[static_cast<size_t>(k)].count += count;
+    }
+    // `held`: what a cell has already (-1 = nothing); it stays.
+    void assign(Recipe const& r, std::vector<int> const& held = {}) {
+        cells.assign(r.cells.size(), -1);
+        for (size_t i = 0; i < cells.size(); ++i) {
+            if (r.cells[i].empty()) continue;
+            cells[i] = i < held.size() && held[i] >= 0 ? held[i] : find(r.cells[i].key);
+            ++kinds[static_cast<size_t>(cells[i])].used;
+        }
+        if (r.wants.empty()) return;
+        struct Open {
+            size_t           cell;
+            std::vector<int> options;
+        };
+        std::vector<Open> open;
+        for (size_t i = 0; i < cells.size(); ++i) {
+            if (cells[i] < 0 || (i < held.size() && held[i] >= 0)) continue;
+            auto const& own = kinds[static_cast<size_t>(cells[i])];
+            if (own.count >= own.used) continue;
+            Open o{i, {cells[i]}};
+            for (size_t k = 0; k < kinds.size(); ++k) {
+                if (static_cast<int>(k) != cells[i] && kinds[k].sample && substitutes(r, i, *kinds[k].sample)) o.options.push_back(static_cast<int>(k));
+            }
+            if (o.options.size() > 1) open.push_back(std::move(o));
+        }
+        for (auto const& o : open) --kinds[static_cast<size_t>(cells[o.cell])].used;
+        std::stable_sort(open.begin(), open.end(), [](Open const& a, Open const& b) { return a.options.size() < b.options.size(); });
+        for (auto const& o : open) { // the item that leaves the most for each cell
+            int    best  = -1;
+            double score = -1;
+            for (int k : o.options) {
+                auto const& kind = kinds[static_cast<size_t>(k)];
+                double      s    = static_cast<double>(kind.count) / (kind.used + 1);
+                if (s > score) best = k, score = s;
+            }
+            cells[o.cell] = best;
+            ++kinds[static_cast<size_t>(best)].used;
+        }
+    }
+};
 
 // shift-click the slot; if that fails, throw the stack (clearCraftingGridOfItems)
 void clearSlot(Ctx& ctx, Slot const& slot) {
@@ -214,7 +302,7 @@ void clearGrid(Ctx& ctx, Recipe const* recipe, bool nonMatchingOnly) {
     for (int i = 0; i < limit; ++i) {
         auto const* s = inv::stackAt(ctx.mgr, gridSlot(i));
         if (!s) continue;
-        if (nonMatchingOnly && recipe && inv::matches(*s, recipe->cells[static_cast<size_t>(i)].key)) continue;
+        if (nonMatchingOnly && recipe && fitsCell(*recipe, static_cast<size_t>(i), *s)) continue;
         clearSlot(ctx, gridSlot(i));
     }
 }
@@ -225,32 +313,33 @@ bool tryMoveItemsToGrid(Ctx& ctx, Recipe const& recipe, bool fillStacks) {
     if (!recipe.valid() || static_cast<int>(recipe.cells.size()) > size) return false;
     clearGrid(ctx, &recipe, true);
 
-    // ItemType.getSlotsPerItem
-    std::map<std::string, std::vector<int>> slotsPerItem;
-    std::map<std::string, ItemKey>          keys;
-    for (int i = 0; i < static_cast<int>(recipe.cells.size()); ++i) {
-        auto const& c = recipe.cells[static_cast<size_t>(i)];
-        if (c.empty()) continue;
-        auto id = c.key.type + "#" + std::to_string(c.key.aux);
-        slotsPerItem[id].push_back(i);
-        keys[id] = c.key;
+    // ItemType.getSlotsPerItem: what there is, in the inventory and in the grid
+    auto             players = inv::playerCollections(ctx.mgr);
+    Plan             plan(recipe);
+    std::vector<int> held(recipe.cells.size(), -1);
+    for (size_t i = 0; i < recipe.cells.size(); ++i) {
+        auto const* s = recipe.cells[i].empty() ? nullptr : inv::stackAt(ctx.mgr, gridSlot(static_cast<int>(i)));
+        if (!s || !fitsCell(recipe, i, *s)) continue;
+        plan.add(recipe, *s, s->mCount);
+        held[i] = plan.find(*s);
     }
-    auto players = inv::playerCollections(ctx.mgr);
-    for (auto const& [id, targets] : slotsPerItem) {
-        auto const& key = keys[id];
-        if (fillStacks) {
-            // fillCraftingGrid: split the available items evenly over the target slots
-            int total = inv::countMatching(ctx.mgr, players, key);
-            for (int t : targets) total += inv::countOf(ctx.mgr, gridSlot(t));
-            int per = std::min(maxStackOf(ctx, key), total / static_cast<int>(targets.size()));
-            for (int t : targets) {
-                int need = per - inv::countOf(ctx.mgr, gridSlot(t));
-                if (need > 0) inv::pullInto(ctx, gridSlot(t), key, need, players, 64);
-            }
-        } else {
-            // moveOneRecipeItemIntoCraftingGrid: one more item into each target slot
-            for (int t : targets) inv::pullInto(ctx, gridSlot(t), key, 1, players, 1);
+    for (auto const& c : players) {
+        for (int i = 0, n = ctx.mgr.getContainerSize(c); i < n; ++i) {
+            if (auto const* s = inv::stackAt(ctx.mgr, {c, i})) plan.add(recipe, *s, s->mCount);
         }
+    }
+    plan.assign(recipe, held);
+
+    // fillCraftingGrid: split the available items evenly over the target slots;
+    // moveOneRecipeItemIntoCraftingGrid: one more item into each target slot
+    std::vector<int> per;
+    for (auto const& k : plan.kinds) per.push_back(k.sample && k.used ? std::min<int>(k.sample->getMaxStackSize(), k.count / k.used) : 0);
+    for (size_t i = 0; i < plan.cells.size(); ++i) {
+        if (plan.cells[i] < 0) continue;
+        auto k    = static_cast<size_t>(plan.cells[i]);
+        auto slot = gridSlot(static_cast<int>(i));
+        int  need = fillStacks ? per[k] - inv::countOf(ctx.mgr, slot) : 1;
+        if (need > 0) inv::pullInto(ctx, slot, plan.kinds[k].key, need, players, fillStacks ? 64 : 1);
     }
     return true;
 }
@@ -269,7 +358,7 @@ void throwAllNonRecipeItems(Ctx& ctx, Recipe const& recipe) {
     int limit = std::min(gridSize(ctx), static_cast<int>(recipe.cells.size()));
     for (int i = 0; i < limit; ++i) {
         auto const* s = inv::stackAt(ctx.mgr, gridSlot(i));
-        if (!s || inv::matches(*s, recipe.cells[static_cast<size_t>(i)].key)) continue;
+        if (!s || fitsCell(recipe, static_cast<size_t>(i), *s)) continue;
         auto key = inv::keyOf(*s, ItemKey::Data::Same);
         for (auto const& c : inv::collectionNames(ctx.mgr)) {
             if (inv::isExcluded(c)) continue;
@@ -296,7 +385,7 @@ bool gridMatchesRecipe(Ctx& ctx, Recipe const& r) {
     for (int i = 0; i < size; ++i) {
         auto const* s    = inv::stackAt(ctx.mgr, gridSlot(i));
         bool        want = i < static_cast<int>(r.cells.size()) && !r.cells[static_cast<size_t>(i)].empty();
-        if (want ? (!s || !inv::matches(*s, r.cells[static_cast<size_t>(i)].key)) : s != nullptr) return false;
+        if (want ? (!s || !fitsCell(r, static_cast<size_t>(i), *s)) : s != nullptr) return false;
     }
     return true;
 }
@@ -369,15 +458,14 @@ int           gBookRefused = 0; // in a row by the server of this world
 constexpr int kBookTries   = 3; // then the grid is used
 
 // The game's recipe behind a stored one: the same result from the same grid.
-::Recipe const* findBookEntry(::Recipes const& all, Recipe const& r) {
+// `wants` gets the ingredient of each cell.
+::Recipe const* findBookEntry(::Recipes const& all, Recipe const& r, std::vector<RecipeIngredient const*>& wants) {
     int const side = r.cells.size() == 4 ? 2 : 3;
     std::vector<ItemStack const*> grid(static_cast<size_t>(side * side), nullptr);
     int x0 = side, y0 = side, x1 = -1, y1 = -1, filled = 0;
     for (int i = 0; i < std::min(side * side, static_cast<int>(r.cells.size())); ++i) {
         auto const& cell = r.cells[static_cast<size_t>(i)];
         if (cell.empty()) continue;
-        // the containers left over (buckets, bottles) are the grid's business
-        if (cell.key.type.ends_with("_bucket") || cell.key.type == "minecraft:honey_bottle") return nullptr;
         grid[static_cast<size_t>(i)] = displayStack(cell);
         if (!grid[static_cast<size_t>(i)]) return nullptr;
         x0 = std::min(x0, i % side), x1 = std::max(x1, i % side);
@@ -389,6 +477,7 @@ constexpr int kBookTries   = 3; // then the grid is used
 
     for (auto const& [id, recipe] : all.mRecipesByNetId.get()) {
         if (!recipe || recipe->isMultiRecipe() || recipe->mTag->getString() != "crafting_table") continue;
+        wants.assign(r.cells.size(), nullptr);
         auto const& results = recipe->getResultItems();
         if (results.size() != 1 || !inv::matches(results.front(), {r.result.key.type, r.result.key.aux})
             || results.front().mCount != r.result.count)
@@ -399,16 +488,19 @@ constexpr int kBookTries   = 3; // then the grid is used
         };
         if (recipe->isShapeless()) {
             std::vector<ItemStack const*> left;
-            for (auto const* s : grid) {
-                if (s) left.push_back(s);
+            std::vector<size_t>           cellOf;
+            for (size_t i = 0; i < grid.size(); ++i) {
+                if (grid[i]) left.push_back(grid[i]), cellOf.push_back(i);
             }
-            auto const& wants = recipe->mMyIngredients.get();
-            if (wants.size() != left.size()) continue;
+            auto const& list = recipe->mMyIngredients.get();
+            if (list.size() != left.size()) continue;
             std::function<bool(size_t)> assign = [&](size_t i) {
-                if (i == wants.size()) return true;
-                for (auto& s : left) {
-                    if (!s || !fits(wants[i], s)) continue;
+                if (i == list.size()) return true;
+                for (size_t k = 0; k < left.size(); ++k) {
+                    auto& s = left[k];
+                    if (!s || !fits(list[i], s)) continue;
                     auto const* taken = std::exchange(s, nullptr);
+                    wants[cellOf[k]]  = &list[i];
                     if (assign(i + 1)) return true;
                     s = taken;
                 }
@@ -422,13 +514,30 @@ constexpr int kBookTries   = 3; // then the grid is used
             bool ok = true;
             for (int y = 0; y < h && ok; ++y) {
                 for (int x = 0; x < w && ok; ++x) {
-                    ok = fits(recipe->getIngredient(mirrored ? w - 1 - x : x, y), grid[static_cast<size_t>((y0 + y) * side + x0 + x)]);
+                    auto        cell = static_cast<size_t>((y0 + y) * side + x0 + x);
+                    auto const& want = recipe->getIngredient(mirrored ? w - 1 - x : x, y);
+                    ok               = fits(want, grid[cell]);
+                    if (ok && grid[cell]) wants[cell] = &want;
                 }
             }
             if (ok) return recipe;
         }
     }
     return nullptr;
+}
+
+// The stored recipe, with what else its cells take (craftingAlternativeIngredients).
+Recipe const& resolved(int index) {
+    ready(index);
+    auto& r = gRecipes[static_cast<size_t>(index)];
+    r.wants.clear();
+    gBook = nullptr;
+    if (!r.valid() || !on(opt::craftingAlternativeIngredients)) return r;
+    auto  client = ll::service::getClientInstance();
+    auto* player = client ? client->getLocalPlayer() : nullptr;
+    if (player) gBook = findBookEntry(player->getLevel().getRecipes(), r, r.wants);
+    if (!gBook) r.wants.clear();
+    return r;
 }
 
 // One packet of crafts. False = not possible this way, use the grid.
@@ -443,7 +552,12 @@ bool bookStep(Ctx& ctx) {
     auto*       player = client ? client->getLocalPlayer() : nullptr;
     if (!player || !inv::cursorEmpty(ctx.mgr)) return false;
     if (!gJob.bookEntry) {
-        gJob.bookEntry = findBookEntry(player->getLevel().getRecipes(), r);
+        // the containers left over (buckets, bottles) are the grid's business
+        bool leftovers = std::any_of(r.cells.begin(), r.cells.end(), [](RecipeItem const& c) {
+            return c.key.type.ends_with("_bucket") || c.key.type == "minecraft:honey_bottle";
+        });
+        std::vector<RecipeIngredient const*> wants;
+        gJob.bookEntry = leftovers ? nullptr : findBookEntry(player->getLevel().getRecipes(), r, wants);
         if (!gJob.bookEntry) {
             logger.info("massCraft: {} is not a recipe book recipe, using the grid", r.result.key.type);
             return gJob.book = false;
@@ -460,15 +574,6 @@ bool bookStep(Ctx& ctx) {
         if (c && c->stack && inv::matches(*c->stack, r.result.key)) batch->drop(request::player(i), c->count);
     }
     if (batch->actions() == 0) batch->discard();
-    std::vector<std::pair<ItemKey, int>>     needs; // per craft
-    std::vector<std::pair<std::string, int>> cells;
-    for (auto const& cell : r.cells) {
-        if (cell.empty()) continue;
-        cells.emplace_back(cell.key.type, cell.key.aux);
-        auto it = std::find_if(needs.begin(), needs.end(), [&](auto const& n) { return n.first == cell.key; });
-        if (it == needs.end()) needs.emplace_back(cell.key, 1);
-        else ++it->second;
-    }
     // Results go over the cursor: a full inventory has no slot for them.
     // A third of the grid way's budget: every request here is a craft of a whole
     // stack that is also thrown.
@@ -476,25 +581,31 @@ bool bookStep(Ctx& ctx) {
     int const     perRequest = std::clamp(static_cast<int>(gJob.bookEntry->getResultItems().front().getMaxStackSize()) / std::max(1, r.result.count), 1, 255);
     int           crafted    = 0;
     while (batch->requests() < requestsPerPacket) {
-        int crafts = perRequest;
-        for (auto const& [key, n] : needs) {
-            int have = 0;
-            for (int i = 0; i < 36; ++i) {
-                if (auto const* c = batch->at(request::player(i)); c && c->stack && inv::matches(*c->stack, key)) have += c->count;
-            }
-            crafts = std::min(crafts, have / n);
+        // every request names the items it uses: one kind per cell
+        Plan plan(r);
+        for (int i = 0; i < 36; ++i) {
+            if (auto const* c = batch->at(request::player(i)); c && c->stack) plan.add(r, *c->stack, c->count);
+        }
+        plan.assign(r);
+        int              crafts = perRequest;
+        std::vector<int> want;
+        for (auto const& k : plan.kinds) {
+            if (k.used) crafts = std::min(crafts, k.count / k.used);
         }
         if (crafts <= 0) break;
+        for (auto const& k : plan.kinds) want.push_back(k.used * crafts);
+        std::vector<std::pair<std::string, int>> cells;
+        for (int k : plan.cells) {
+            if (k >= 0) cells.emplace_back(plan.kinds[static_cast<size_t>(k)].key.type, plan.kinds[static_cast<size_t>(k)].key.aux);
+        }
         std::vector<std::pair<request::Loc, int>> consume;
-        for (auto const& [key, n] : needs) {
-            int want = n * crafts;
-            for (int i = 0; i < 36 && want > 0; ++i) {
-                auto const* c = batch->at(request::player(i));
-                if (!c || !c->stack || !inv::matches(*c->stack, key)) continue;
-                int take = std::min(want, c->count);
-                consume.emplace_back(request::player(i), take);
-                want -= take;
-            }
+        for (int i = 0; i < 36; ++i) {
+            auto const* c = batch->at(request::player(i));
+            int const   k = c && c->stack ? plan.find(*c->stack) : -1;
+            if (k < 0 || want[static_cast<size_t>(k)] <= 0) continue;
+            int take = std::min(want[static_cast<size_t>(k)], c->count);
+            consume.emplace_back(request::player(i), take);
+            want[static_cast<size_t>(k)] -= take;
         }
         batch->begin();
         if (!batch->craft(*gJob.bookEntry, crafts, cells, consume) || !batch->place(request::created(), request::cursor(), crafts * r.result.count)
@@ -698,7 +809,7 @@ void clickRecipe(Ctx& ctx, int id, int button, bool shift, bool dropHeld) {
     }
     bool changed = gSelected != id;
     select(id);
-    auto const& r = ready(id);
+    auto const& r = resolved(id);
     if (changed) {
         clearGrid(ctx, &r, false);
     } else {
@@ -718,7 +829,7 @@ void clickRecipe(Ctx& ctx, int id, int button, bool shift, bool dropHeld) {
 // InventoryUtils.tryMoveItemsCrafting
 void scrollOverOutput(Ctx& ctx, bool moveToOther, bool modStack, bool modEverything) {
     if (!isCraftingScreen(ctx.mgr)) return;
-    auto const& r   = ready(gSelected);
+    auto const& r   = resolved(gSelected);
     auto const* out = inv::stackAt(ctx.mgr, outputSlot());
     if (moveToOther) {
         if (out) {
@@ -745,7 +856,7 @@ void rightClickCraftOneStack(Ctx& ctx) {
 // craftEverythingPossibleWithCurrentRecipe
 void craftEverything(Ctx& ctx) {
     if (!isCraftingScreen(ctx.mgr)) return;
-    auto const& r = ready(gSelected);
+    auto const& r = resolved(gSelected);
     if (!r.valid()) return;
     clearGrid(ctx, &r, false);
     tryMoveItemsToGrid(ctx, r, true);
@@ -754,7 +865,7 @@ void craftEverything(Ctx& ctx) {
 
 void startMassCraft(Ctx& ctx) {
     if (!isCraftingScreen(ctx.mgr) || gJob.type == JobType::MassCraft) return;
-    auto const& r = ready(gSelected);
+    auto const& r = resolved(gSelected);
     if (!r.valid()) {
         ItemScrollerMod::getInstance().getSelf().getLogger().info("massCraft: selected recipe {} is empty", gSelected + 1);
         return;

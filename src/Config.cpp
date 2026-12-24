@@ -107,6 +107,8 @@ std::vector<Option> build() {
           "Bedrock port: the most crafts massCraft throws out per packet\n(when the inventory is full). 9-12 pass, 25 got disconnected\nwith one throw per craft; crafts are now stacked before throwing."),
         B("massCraftUseRecipeBook", G, true,
           "Bedrock port: massCraft crafts the way the recipe book does:\nstraight from the inventory, without filling the grid.\nUses the grid when the server refuses it."),
+        B("craftingAlternativeIngredients", G, true,
+          "Bedrock port: when an ingredient of a stored recipe has run out,\nuse another one the recipe takes as well (other planks for a piston).\nThe stored item is always used first.\nOff: only the items the recipe was stored with, as in Java."),
         B("massCraftSwapsOnly", G, false,
           "Uses a newer method of filling the crafting grid,\nusing only swap slot packets.\n\nNote: Due to only using slot swap packets,\nno partial crafts are possible! And also no\nstack splitting will happen, at all."),
         B("modMainToggle", G, true, "Can disable all the functionality of the entire mod"),

@@ -61,6 +61,8 @@
   "itemscroller.config.comment.massCraftThrowLimit": "所持品がいっぱいのときに、1つのパケットで投げ捨てるクラフト結果の最大数です。",
   "itemscroller.config.name.massCraftUseRecipeBook": "大量クラフト: レシピ本の方式",
   "itemscroller.config.comment.massCraftUseRecipeBook": "材料を枠に並べず、レシピ本と同じようにインベントリから直接クラフトします。\nサーバーに断られたときは、枠に並べる方式に切り替わります。",
+  "itemscroller.config.name.craftingAlternativeIngredients": "クラフト: 代わりの材料を使う",
+  "itemscroller.config.comment.craftingAlternativeIngredients": "登録した材料がなくなったら、同じレシピで使える別の材料を使います（ピストンなら別の種類の板材）。\n登録した材料から先に使います。\nオフにすると、登録した材料だけを使います。",
   "itemscroller.config.name.massCraftSwapsOnly": "入れ替えだけで大量クラフト",
   "itemscroller.config.comment.massCraftSwapsOnly": "スロットの入れ替えだけでクラフト枠を埋める、新しい方法を使います。\n入れ替えだけなので、一部だけのクラフトやスタックの分割はできません。",
   "itemscroller.config.name.modMainToggle": "Mod 全体を有効化",

@@ -27,6 +27,7 @@ enum Id : int {
     massCraftRequestBudget,
     massCraftThrowLimit,
     massCraftUseRecipeBook,
+    craftingAlternativeIngredients,
     massCraftSwapsOnly,
     modMainToggle,
     packetRateLimit,

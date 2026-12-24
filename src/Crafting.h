@@ -7,6 +7,7 @@
 #include <vector>
 
 class ItemStack;
+class RecipeIngredient;
 
 namespace item_scroller::crafting {
 
@@ -27,6 +28,9 @@ struct RecipeItem {
 struct Recipe {
     std::vector<RecipeItem> cells; // grid contents (9 or 4)
     RecipeItem              result;
+    // per cell: the ingredient of the game's recipe, for other items it takes as
+    // well (any planks); empty = only the stored items. Set by resolved().
+    std::vector<RecipeIngredient const*> wants;
     [[nodiscard]] bool      valid() const { return !result.empty(); }
 };
 

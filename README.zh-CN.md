@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.12.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.12.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -145,6 +145,7 @@ mods/
 
 - 默认**按配方书的方式**合成（`massCraftUseRecipeBook`）：不摆放到合成格，直接用物品栏中的材料成批合成，所需的请求远少于摆放合成格。
 - 配方书中没有的配方、使用桶或蜂蜜瓶的配方，以及服务器拒绝时，会自动改用合成格。
+- 保存的材料用完后，会改用**同一配方可用的其他材料**（例如活塞可用其他木板），补充合成格时也一样。如只想使用保存的材料，请关闭 `craftingAlternativeIngredients`。
 - 即使物品栏被材料填满，也会一边丢弃产物一边继续。
 - 为与服务器保持同步，会等待服务器的回复，并在一轮往返中尽可能多地合成。
 - 物品栏满时，会将产物叠到光标上再一起丢弃。
