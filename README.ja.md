@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.12.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.13.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -55,8 +55,7 @@ mods/
    ├─ modmenu.json
    ├─ README.md
    ├─ lang/           ← 設定画面などの各言語の文章
-   ├─ gui/            ← Java 版の見た目で使うアイコン（malilib のもの）とクレジット
-   └─ fonts/          ← 設定画面のフォント（Noto Sans JP）とライセンス文
+   └─ gui/            ← 設定画面のアイコン（malilib のもの）と出典
 ```
 
 4. ゲームを起動すると読み込まれます。設定は初回起動時に `mods/ItemScroller/config/` に作られます。
@@ -244,10 +243,9 @@ mods/
 
 ## 設定画面の使い方
 
-見た目は 2 種類あり、「Item Scroller」→「一般」→ **見た目** で切り替えます。
+Java 版の設定画面（malilib）と同じ配置の画面です。全画面、`true` / `false` のボタン、ゲームのメニューと同じ文字で表示し、Esc で閉じます。
 
-- **OreUI**（初期設定）：[MiniHUD](https://github.com/liNoyn/MiniHUD) と同じ画面です。Java 版の設定画面（malilib）の構成を、統合版の新しい UI の見た目で作っています。
-- **Java**：malilib の配置どおりの Java 版の画面です。全画面、`true` / `false` のボタン、ゲームのドット文字で表示し、Esc で閉じます。ボタンの画像は、この PC に入っている Java 版から起動中に読み込みます（Mod には同梱していません）。Java 版がない場合は、似せた模様を Mod が描きます。下の表は OreUI の画面の説明です。
+ボタンの画像は、この PC に入っている Java 版から起動中に読み込みます（Mod には同梱していません）。Java 版がない場合は、似せた模様を Mod が描きます。
 
 ### 画面の構成
 
@@ -255,7 +253,7 @@ mods/
 |---|---|
 | 上のタブ | Mod ごとに分かれています：**Item Scroller** / **TweakerMore** / **AmaTweaks** |
 | 下のタブ | その Mod の中の区分け：**すべて** / **一般** / **トグル** / **ホットキー**（TweakerMore と AmaTweaks のキーは、各トグルと同じ行にあります）。Tab / Shift+Tab でも切り替えられます。 |
-| 検索欄 | 文字を打つと検索欄に入ります。`modified` と打つと変更した項目だけを表示 |
+| 検索欄 | 虫めがねを押すか、そのまま文字を打つと開きます。`modified` と打つと変更した項目だけを表示。Esc で閉じます |
 | 設定の行 | 左に設定名、中央に値、右に **リセット**。名前にカーソルを合わせると説明が出ます。 |
 
 ### 言語
@@ -270,10 +268,10 @@ mods/
 
 | 対象 | 操作 |
 |---|---|
-| スイッチ（オン / オフ） | クリックで切り替え |
-| 数値 | スライダーをドラッグ、またはホイール（Shift で 10 ずつ）。数値の欄をクリックすると直接入力（Enter で確定） |
+| `true` / `false` | クリックで切り替え |
+| 数値 | 欄をクリックして入力（Enter で確定）。横の小さなボタンでスライダーと切り替えられます |
 | 文字（リスト） | クリックで編集、Enter で確定、Esc で取り消し、右クリックで空にします。Ctrl+A / C / X / V も使えます |
-| キーの割り当て | クリック → 割り当てたいキーを押す → 全部離すと確定。Esc で取り消し、右クリックで解除。ほかと重なっているキーは赤字になり、カーソルを合わせると相手の設定名が出ます |
+| キーの割り当て | クリック → 割り当てたいキーを押す → 全部離すと確定。待っている間の Esc か右クリックで解除。ほかと重なっているキーはオレンジ色になり、カーソルを合わせると相手の設定名が出ます |
 | リセット | 変更した項目だけ押せます。初期値に戻します |
 
 ## 保存されるファイル
@@ -286,7 +284,9 @@ mods/
 | `recipes_<ワールド名>.json` | 登録したレシピ（全ワールド共通にすると `recipes.json`） |
 | `villager_data_<ワールド名>.json` | 村人ごとのお気に入りと全体お気に入り |
 
-> ModMenu を入れていれば、そこからも `itemscroller.json` を編集できます。
+> ModMenu か [ModMenuBE](https://github.com/AFAlimru/ModMenuBE) を入れていれば、その設定ボタンからもこの画面が開きます。タイトル画面からも開けます。
+
+> [Harness](https://github.com/liNoyn/Harness) を入れると、ほかの MOD からホットキーと設定を見たり変えたりでき、キーの重なりを表示する MOD にもこのキーが出ます。Harness がなくても Item Scroller は動きます。
 
 ## Java 版との違い
 
@@ -304,7 +304,7 @@ Bedrock の仕組みに合わせて、次の点が Java 版と異なります。
 
 | 症状 | 確認すること |
 |---|---|
-| 設定画面が開かない | 何も画面を開いていない状態で I + C を押してください。ほかの設定と同じキーになっていないか、「Item Scroller」→「ホットキー」で確認してください（重複は赤字で表示されます）。 |
+| 設定画面が開かない | 何も画面を開いていない状態で I + C を押してください。ほかの設定と同じキーになっていないか、「Item Scroller」→「ホットキー」で確認してください（重複はオレンジ色で表示されます）。 |
 | 大量クラフトが途中で止まる | C キーがほかのソフトに取られていないか確認してください。キーを変えるか、Ctrl + Alt を押し続けてください。 |
 | 自動補充されない | 補充したいアイテムを、満タンでない状態で手持ちに持っているか確認してください。「シュルカーボックスのときだけ補充」がオンになっていないかも確認してください。 |
 | 動作がおかしい | `logs/latest.log` に `[ItemScroller]` で始まる記録が残ります。不具合を報告するときに添えてください。 |
@@ -318,7 +318,7 @@ xmake f -a x64 -m release -p windows --target_type=client -y
 xmake -y
 ```
 
-`bin/ItemScroller/` に `ItemScroller.dll`・`manifest.json`・`modmenu.json` と `lang/`・`fonts/` が出力されます。
+`bin/ItemScroller/` に `ItemScroller.dll`・`manifest.json`・`modmenu.json` と `lang/`・`gui/` が出力されます。
 
 ## 謝辞
 
@@ -330,8 +330,8 @@ xmake -y
 - [LHolo](https://github.com/rometet/LHolo) by rometet（GPL-3.0）：画面を開かずにコンテナからアイテムを取る仕組み。自動補充の裏側となるクライアント専用の取得処理（`src/SilentRestock.cpp`、独自に実装）と、画面を隠す間の描画しないレンダーコンテキスト（`src/Suppress.cpp`）。
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake：「使う」ボタンの入力を再現する方法と、実行時テクスチャの読み込み。文字列を GDI でラスタライズし、Lamium の画像と同様に実行時テクスチャとしてアップロードする（`src/Overlay.cpp`）。
 - [ModMenu](https://github.com/liNoyn/ModMenu)（LGPL-3.0）：`modmenu.json` を同梱し、ModMenu からゲーム内で `itemscroller.json` を編集できる。
+- [Harness](https://github.com/liNoyn/Harness)（MIT）：他の MOD と任意でつながるためのヘッダー（`third_party/harness`）。
 - `lang/` の文章：一部は [Item Scroller](https://github.com/sakura-ryoko/itemscroller)（sakura-ryoko、LGPL-3.0）と TweakerMore（LGPL-3.0）の翻訳をもとにしています。
-- `fonts/` に同梱するフォント：Noto Sans JP（Google）、**SIL Open Font License 1.1**（`assets/fonts/THIRD_PARTY_FONTS.md` を参照）。
 - Mod のアイコン：masa さんの [Item Scroller](https://www.curseforge.com/minecraft/mc-mods/item-scroller)（CurseForge の掲載ページ）のアイコンです。
 - `gui/` のアイコン：masa (maruohon) さんの [malilib](https://github.com/maruohon/malilib)（LGPL-3.0）。Java の見た目は malilib の設定画面に合わせています。
 

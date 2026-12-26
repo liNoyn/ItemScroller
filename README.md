@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.12.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.13.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -55,8 +55,7 @@ mods/
    ├─ modmenu.json
    ├─ README.md
    ├─ lang/           ← The texts of the settings screen in each language
-   ├─ gui/            ← The icons of the Java look (from malilib), with their credit
-   └─ fonts/          ← The settings screen font (Noto Sans JP), with its license text
+   └─ gui/            ← The icons of the settings screen (from malilib), with their credit
 ```
 
 4. Launch the game and it will load. Settings are created in `mods/ItemScroller/config/` on the first launch.
@@ -244,10 +243,9 @@ Right-clicking a chest, barrel, or shulker box restocks the listed items into yo
 
 ## Using the Settings Screen
 
-It has two looks, chosen under "Item Scroller" → "Generic" → **Appearance**:
+It is the Java Edition's settings screen, laid out as malilib does it: the whole window, `true` / `false` buttons, the letters of the game's own menus. Close it with Esc.
 
-- **OreUI** (default): the same screen as [MiniHUD](https://github.com/liNoyn/MiniHUD)'s, the layout of the Java Edition's settings screen (malilib) drawn in the look of Bedrock's new UI.
-- **Java**: the Java Edition's screen itself, laid out as malilib does it: the whole window, `true` / `false` buttons, the game's pixel font. Close it with Esc. The buttons use the images of a Java Edition installed on this PC (read while the game runs, not shipped with the mod); without one, the mod draws similar buttons itself. The table below describes the OreUI look.
+The buttons use the images of a Java Edition installed on this PC (read while the game runs, not shipped with the mod); without one, the mod draws similar buttons itself.
 
 ### Screen Layout
 
@@ -255,7 +253,7 @@ It has two looks, chosen under "Item Scroller" → "Generic" → **Appearance**:
 |---|---|
 | Upper tabs | One per mod: **Item Scroller** / **TweakerMore** / **AmaTweaks** |
 | Lower tabs | The parts of that mod: **All** / **Generic** / **Toggles** / **Hotkeys** (TweakerMore and AmaTweaks have their keys in the row of each toggle). Tab / Shift+Tab also switches them. |
-| Search box | Typing goes into the search box. Typing `modified` shows only changed items |
+| Search box | Click the magnifier or just type to open it. `modified` shows only changed items. Esc closes it |
 | Setting rows | The name on the left, the value in the middle, and **Reset** on the right. Hover over a name to see its description. |
 
 ### Language
@@ -270,10 +268,10 @@ Choose it under "Item Scroller" → "Generic" → **Language**. It applies right
 
 | Target | Control |
 |---|---|
-| Switch (on / off) | Click to toggle |
-| Number | Drag the slider, or use the wheel (Shift: steps of 10). Click the number box to type a value (Enter applies it) |
+| `true` / `false` | Click to toggle |
+| Number | Click the box to type a value (Enter applies it). The small button next to it switches to a slider and back |
 | Text (lists) | Click to edit, Enter to apply, Esc to cancel, right-click to clear. Ctrl+A / C / X / V work |
-| Keybind | Click → press the key you want → release all keys to confirm. Esc cancels, right-click clears. A key used by another setting is shown in red; hover over it to see which one |
+| Keybind | Click → press the key you want → release all keys to confirm. Esc while waiting, or a right-click, clears it. A key used by another setting is shown in orange; hover over it to see which one |
 | Reset | Only active for changed items; restores the default value |
 
 ## Saved Files
@@ -286,7 +284,9 @@ Everything is saved under `mods/ItemScroller/config/`.
 | `recipes_<world name>.json` | Registered recipes (becomes `recipes.json` when shared across all worlds) |
 | `villager_data_<world name>.json` | Per-villager favorites and global favorites |
 
-> If ModMenu is installed, you can also edit `itemscroller.json` from there.
+> With ModMenu or [ModMenuBE](https://github.com/AFAlimru/ModMenuBE) installed, their Config button opens this screen, on the title screen too.
+
+> With [Harness](https://github.com/liNoyn/Harness) installed, other mods can see and change the hotkeys and options, and mods that show clashing keys include these. Item Scroller does not need Harness.
 
 ## Differences from the Java Edition
 
@@ -304,7 +304,7 @@ These points differ from the Java Edition, to fit how Bedrock works.
 
 | Symptom | What to check |
 |---|---|
-| The settings screen does not open | Press I + C with no screen open. Check "Item Scroller" → "Hotkeys" to see whether another setting uses the same key (shown in red). |
+| The settings screen does not open | Press I + C with no screen open. Check "Item Scroller" → "Hotkeys" to see whether another setting uses the same key (shown in orange). |
 | Mass crafting stops partway | Check whether the C key is taken by another program. Change the key, or keep holding Ctrl + Alt. |
 | Items are not restocked | Check that you are holding the item you want to restock in a stack that is not full. Also check whether "only restock from shulker boxes" is on. |
 | Something behaves oddly | `logs/latest.log` contains entries starting with `[ItemScroller]`. Attach them when reporting a bug. |
@@ -318,7 +318,7 @@ xmake f -a x64 -m release -p windows --target_type=client -y
 xmake -y
 ```
 
-`ItemScroller.dll`, `manifest.json`, `modmenu.json`, `lang/`, and `fonts/` are output to `bin/ItemScroller/`.
+`ItemScroller.dll`, `manifest.json`, `modmenu.json`, `lang/`, and `gui/` are output to `bin/ItemScroller/`.
 
 ## Acknowledgments
 
@@ -330,8 +330,8 @@ xmake -y
 - [LHolo](https://github.com/rometet/LHolo) by rometet (GPL-3.0): the client-only material grab behind auto restock without opening a container (`src/SilentRestock.cpp`, written anew here), and the render context that draws nothing while a screen is hidden (`src/Suppress.cpp`).
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake: how the "Use" button input is reproduced, and loading textures at runtime — strings are rasterized with GDI and uploaded as runtime textures the way Lamium uploads its images (`src/Overlay.cpp`).
 - [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0): ships a `modmenu.json` so ModMenu can edit `itemscroller.json` in game.
+- [Harness](https://github.com/liNoyn/Harness) (MIT): the headers in `third_party/harness`, for the optional connection to other mods.
 - The texts in `lang/`: partly based on the translations of [Item Scroller](https://github.com/sakura-ryoko/itemscroller) (sakura-ryoko, LGPL-3.0) and TweakerMore (LGPL-3.0).
-- The bundled font in `fonts/`: Noto Sans JP (Google), under the **SIL Open Font License 1.1** (see `assets/fonts/THIRD_PARTY_FONTS.md`).
 - The mod icon: the icon of masa's [Item Scroller](https://www.curseforge.com/minecraft/mc-mods/item-scroller) (CurseForge page).
 - The icons in `gui/`: [malilib](https://github.com/maruohon/malilib) by masa (maruohon), LGPL-3.0. The Java look follows its settings screen.
 

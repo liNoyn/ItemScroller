@@ -1,8 +1,14 @@
 {
   "displayName": "Item Scroller",
   "description": {
-    "ja_JP": "Java 版 Item Scroller の Bedrock 移植",
-    "en_US": "Bedrock port of masa's Item Scroller"
+    "ja_JP": "マウスホイールやスロットのドラッグで、インベントリのアイテムを移動",
+    "en_US": "Move items in inventory GUIs by scrolling the mouse wheel or dragging over slots",
+    "zh_CN": "滚动鼠标滚轮或在槽位上拖动，即可移动物品栏界面中的物品"
+  },
+  "license": "LGPL-3.0",
+  "links": {
+    "source": "https://github.com/liNoyn/ItemScroller",
+    "issues": "https://github.com/liNoyn/ItemScroller/issues"
   },
   "config": {
     "files": [

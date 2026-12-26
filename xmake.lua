@@ -22,9 +22,12 @@ if not has_config("vs_runtime") then
     set_runtimes("MD")
 end
 
+local mod_version = "0.13.0"
+
 target("ItemScroller")
+    add_shflags("/PDBALTPATH:%_PDB%", {force = true}) -- keeps the path of the build folder out of the DLL
     add_rules("@levibuildscript/linkrule")
-    add_rules("@levibuildscript/modpacker", {modVersion = "0.12.1", modPlatform = "client"})
+    add_rules("@levibuildscript/modpacker", {modVersion = mod_version, modPlatform = "client"})
     set_kind("shared")
     set_languages("c++20")
     set_symbols("debug")
@@ -47,7 +50,8 @@ target("ItemScroller")
     )
     add_syslinks("user32", "gdi32", "ole32", "windowscodecs")
     add_packages("levilamina")
-    add_includedirs("src")
+    add_includedirs("src", "third_party")
+    add_defines('ITEMSCROLLER_VERSION="' .. mod_version .. '"')
     add_headerfiles("src/**.h")
     add_files("src/**.cpp")
     after_build(function (target)
@@ -56,12 +60,11 @@ target("ItemScroller")
         os.mkdir(outdir)
         os.cp(path.join(os.projectdir(), "modmenu.json"), outdir)
         os.cp(path.join(os.projectdir(), "assets", "icon.png"), outdir)
+        os.mkdir(path.join(outdir, "licenses"))
+        os.cp(path.join(os.projectdir(), "third_party", "harness", "LICENSE"), path.join(outdir, "licenses", "Harness-MIT.txt"))
         os.mkdir(path.join(outdir, "lang"))
         os.cp(path.join(os.projectdir(), "assets", "lang", "*"), path.join(outdir, "lang"))
         -- the icons of Java's screen (malilib's, LGPL-3.0) with their credit
         os.mkdir(path.join(outdir, "gui"))
         os.cp(path.join(os.projectdir(), "assets", "gui", "*"), path.join(outdir, "gui"))
-        -- the UI font (Noto Sans JP, SIL OFL 1.1) with its license
-        os.mkdir(path.join(outdir, "fonts"))
-        os.cp(path.join(os.projectdir(), "assets", "fonts", "*"), path.join(outdir, "fonts"))
     end)

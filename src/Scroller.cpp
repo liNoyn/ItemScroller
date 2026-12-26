@@ -12,7 +12,9 @@
 
 #include "Config.h"
 #include "Crafting.h"
+#include "HarnessLink.h"
 #include "Hotkey.h"
+#include "MenuLink.h"
 #include "Lang.h"
 #include "Inv.h"
 #include "ItemRequest.h"
@@ -847,6 +849,8 @@ void onKey(ll::event::KeyInputEvent& ev) {
 void onRender(ll::event::AfterUIRenderEvent& ev) {
     try {
         lang::refresh(option(opt::language).keys);
+        harness_link::onFrame();
+        if (menu_link::onFrame() && !overlay::gConfigOpen) overlay::requestOpenConfig();
         applyToggles();
         overlay::render(ev, gScreenOpen ? gActive : nullptr, gQueued);
     } catch (...) {}
@@ -1063,6 +1067,17 @@ bool install() {
 }
 
 ContainerScreenController* activeScreen() { return gActive; }
+
+bool canPress(opt::Id id) {
+    return id == opt::openConfigGui || std::any_of(std::begin(kToggles), std::end(kToggles), [id](auto const& t) { return t.first == id; });
+}
+
+void press(opt::Id id) {
+    if (id == opt::openConfigGui && !gScreenOpen) overlay::requestOpenConfig();
+    for (size_t i = 0; i < std::size(kToggles); ++i) {
+        if (kToggles[i].first == id) gPendingToggles |= 1u << i;
+    }
+}
 
 void uninstall() {
     auto& bus = ll::event::EventBus::getInstance();

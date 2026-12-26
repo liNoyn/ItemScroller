@@ -3,6 +3,8 @@
 
 #include "Config.h"
 #include "Crafting.h"
+#include "HarnessLink.h"
+#include "MenuLink.h"
 #include "Scroller.h"
 #include "Trading.h"
 
@@ -39,11 +41,14 @@ bool ItemScrollerMod::enable() {
         scroller::uninstall();
         return false;
     }
+    harness_link::connect();
     getSelf().getLogger().info("Item Scroller enabled");
     return true;
 }
 
 bool ItemScrollerMod::disable() {
+    harness_link::disconnect();
+    menu_link::disconnect();
     scroller::uninstall();
     crafting::save();
     trading::save();

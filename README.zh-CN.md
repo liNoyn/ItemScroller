@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.12.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.13.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -55,8 +55,7 @@ mods/
    ├─ modmenu.json
    ├─ README.md
    ├─ lang/           ← 设置界面等的各语言文本
-   ├─ gui/            ← Java 外观使用的图标（来自 malilib）及其署名
-   └─ fonts/          ← 设置界面的字体（Noto Sans JP），附带许可证文本
+   └─ gui/            ← 设置界面的图标（来自 malilib），附带出处
 ```
 
 4. 启动游戏即可加载。首次启动时会在 `mods/ItemScroller/config/` 中创建设置。
@@ -244,10 +243,9 @@ mods/
 
 ## 使用设置界面
 
-界面有两种外观，在「Item Scroller」→「通用」→ **外观** 中切换：
+与 Java 版设置界面（malilib）布局相同的界面：铺满全屏、`true` / `false` 按钮、与游戏菜单相同的字体，按 Esc 关闭。
 
-- **OreUI**（默认）：与 [MiniHUD](https://github.com/liNoyn/MiniHUD) 的界面相同，采用 Java 版设置界面（malilib）的布局，以基岩版新 UI 的外观绘制。
-- **Java**：按 malilib 的布局呈现的 Java 版界面：铺满全屏、`true` / `false` 按钮、游戏的像素字体，按 Esc 关闭。按钮图片在游戏运行时从本机安装的 Java 版中读取（模组本身不附带）；没有安装 Java 版时，由模组绘制相似的按钮。下表说明的是 OreUI 界面。
+按钮图片在游戏运行时从本机安装的 Java 版中读取（模组本身不附带）；没有安装 Java 版时，由模组绘制相似的按钮。
 
 ### 界面布局
 
@@ -255,7 +253,7 @@ mods/
 |---|---|
 | 上排标签页 | 每个模组一个：**Item Scroller** / **TweakerMore** / **AmaTweaks** |
 | 下排标签页 | 该模组内的分组：**全部** / **通用** / **功能开关** / **快捷键**（TweakerMore 与 AmaTweaks 的按键位于各开关所在的行）。Tab / Shift+Tab 也可切换。 |
-| 搜索框 | 输入进入搜索框。输入 `modified` 只显示已更改的项目 |
+| 搜索框 | 点击放大镜或直接输入即可打开。输入 `modified` 只显示已更改的项目。按 Esc 关闭 |
 | 设置行 | 左侧为名称，中间为值，右侧为 **重置**。将光标悬停在名称上可查看说明。 |
 
 ### 语言
@@ -270,10 +268,10 @@ mods/
 
 | 对象 | 操作 |
 |---|---|
-| 开关（开 / 关） | 点击切换 |
-| 数值 | 拖动滑杆，或使用滚轮（Shift：以 10 为步进）。点击数值框可输入数值（Enter 确认） |
+| `true` / `false` | 点击切换 |
+| 数值 | 点击数值框输入数值（Enter 确认）。旁边的小按钮可在输入框与滑杆之间切换 |
 | 文本（列表） | 点击编辑，Enter 确认，Esc 取消，右键点击清空。支持 Ctrl+A / C / X / V |
-| 按键绑定 | 点击 → 按下想要的按键 → 松开所有按键确认。Esc 取消，右键点击清除。被其他设置使用的按键以红色显示，悬停可查看是哪个设置 |
+| 按键绑定 | 点击 → 按下想要的按键 → 松开所有按键确认。等待时按 Esc 或右键点击可清除。被其他设置使用的按键以橙色显示，悬停可查看是哪个设置 |
 | 重置 | 仅对已更改的项目有效；恢复默认值 |
 
 ## 保存的文件
@@ -286,7 +284,9 @@ mods/
 | `recipes_<world name>.json` | 登记的配方（在所有世界共享时为 `recipes.json`） |
 | `villager_data_<world name>.json` | 每个村民的收藏与全局收藏 |
 
-> 如果安装了 ModMenu，也可以从那里编辑 `itemscroller.json`。
+> 如果安装了 ModMenu 或 [ModMenuBE](https://github.com/AFAlimru/ModMenuBE)，其设置按钮也会打开此界面，在标题画面也可以。
+
+> 安装 [Harness](https://github.com/liNoyn/Harness) 后，其他模组可以查看和修改热键与选项，显示按键冲突的模组也会列出这些按键。Item Scroller 不依赖 Harness。
 
 ## 与 Java 版的区别
 
@@ -304,7 +304,7 @@ mods/
 
 | 现象 | 检查事项 |
 |---|---|
-| 设置界面打不开 | 在没有打开任何界面时按 I + C。查看「Item Scroller」→「快捷键」，确认是否有其他设置使用同一按键（以红色显示）。 |
+| 设置界面打不开 | 在没有打开任何界面时按 I + C。查看「Item Scroller」→「快捷键」，确认是否有其他设置使用同一按键（以橙色显示）。 |
 | 大量合成中途停止 | 检查 C 键是否被其他程序占用。更改按键，或继续按住 Ctrl + Alt。 |
 | 物品没有补货 | 确认手上拿着想补货的物品，且该组未满。也要检查「仅从潜影盒补货」是否开启。 |
 | 行为异常 | `logs/latest.log` 中有以 `[ItemScroller]` 开头的条目。报告 bug 时请附上。 |
@@ -318,7 +318,7 @@ xmake f -a x64 -m release -p windows --target_type=client -y
 xmake -y
 ```
 
-`ItemScroller.dll`、`manifest.json`、`modmenu.json`、`lang/` 与 `fonts/` 输出到 `bin/ItemScroller/`。
+`ItemScroller.dll`、`manifest.json`、`modmenu.json`、`lang/` 与 `gui/` 输出到 `bin/ItemScroller/`。
 
 ## 致谢
 
@@ -330,8 +330,8 @@ xmake -y
 - [LHolo](https://github.com/rometet/LHolo) by rometet (GPL-3.0)：不打开容器的自动补货背后的仅客户端材质获取（`src/SilentRestock.cpp`，在此重新编写），以及界面隐藏时不绘制任何内容的渲染上下文（`src/Suppress.cpp`）。
 - [Lamium](https://github.com/amatouhake/lamium) by amatouhake：「使用」按钮输入的再现方式，以及运行时加载纹理——字符串用 GDI 光栅化，并以 Lamium 上传图片的方式作为运行时纹理上传（`src/Overlay.cpp`）。
 - [ModMenu](https://github.com/liNoyn/ModMenu) (LGPL-3.0)：附带 `modmenu.json`，使 ModMenu 能在游戏内编辑 `itemscroller.json`。
+- [Harness](https://github.com/liNoyn/Harness) (MIT)：用于与其他模组可选连接的头文件（`third_party/harness`）。
 - `lang/` 中的文本：部分基于 [Item Scroller](https://github.com/sakura-ryoko/itemscroller)（sakura-ryoko，LGPL-3.0）与 TweakerMore（LGPL-3.0）的翻译。
-- `fonts/` 中的附带字体：Noto Sans JP（Google），采用 **SIL Open Font License 1.1**（见 `assets/fonts/THIRD_PARTY_FONTS.md`）。
 - 模组图标：来自 masa 的 [Item Scroller](https://www.curseforge.com/minecraft/mc-mods/item-scroller)（CurseForge 页面）。
 - `gui/` 中的图标：masa (maruohon) 的 [malilib](https://github.com/maruohon/malilib)（LGPL-3.0）。Java 外观参照其设置界面。
 
