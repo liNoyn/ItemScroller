@@ -22,7 +22,7 @@ if not has_config("vs_runtime") then
     set_runtimes("MD")
 end
 
-local mod_version = "0.13.0"
+local mod_version = "0.13.1"
 
 target("ItemScroller")
     add_shflags("/PDBALTPATH:%_PDB%", {force = true}) -- keeps the path of the build folder out of the DLL

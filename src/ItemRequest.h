@@ -59,10 +59,15 @@ struct Cell {
     std::shared_ptr<ItemStack const> stack; // the local stack (player slots and craft results)
 };
 
+// ItemStackNetResult: the slot holds something else by now, such as an item
+// picked up after the request was made. Nothing is wrong with the request itself.
+constexpr int kStaleSlot = 49;
+
 struct Result {
     bool ok    = false;
     int  code  = 0; // ItemStackNetResult of the first refused request, -1 = no answer
     long long ms = 0; // round trip
+    int  refused = 0; // requests refused; the others were carried out
 };
 
 // The slots as they will be once everything queued has been carried out.

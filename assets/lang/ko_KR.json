@@ -46,7 +46,7 @@
   "itemscroller.config.name.massCraftRequestBudget": "대량 제작 패킷당 최대 조작 수",
   "itemscroller.config.comment.massCraftRequestBudget": "한 패킷에 넣는 인벤토리 조작의 최대 수입니다.\n너무 많으면 서버 연결이 끊기므로 한 번에 들어가는 만큼만 제작합니다.\n빠르게 하려면 올리고, 연결이 끊기면 낮추세요(최대 100).",
   "itemscroller.config.name.massCraftThrowLimit": "대량 제작 패킷당 최대 버리기 수",
-  "itemscroller.config.comment.massCraftThrowLimit": "인벤토리가 가득 찼을 때 한 패킷에서 버리는 제작 결과물의 최대 수입니다.",
+  "itemscroller.config.comment.massCraftThrowLimit": "격자 방식을 쓸 때 한 패킷에서 버리는 제작 결과물의 최대 수입니다.",
   "itemscroller.config.name.massCraftUseRecipeBook": "대량 제작: 제작법 책 방식",
   "itemscroller.config.comment.massCraftUseRecipeBook": "재료를 격자에 놓지 않고 제작법 책처럼 인벤토리에서 바로 제작합니다.\n서버가 거부하면 격자 방식으로 전환합니다.",
   "itemscroller.config.name.craftingAlternativeIngredients": "제작: 대체 재료 사용",

@@ -46,7 +46,7 @@
   "itemscroller.config.name.massCraftRequestBudget": "Mass Craft Request Budget",
   "itemscroller.config.comment.massCraftRequestBudget": "Bedrock port: the most inventory requests massCraft puts into one packet.\nThe server disconnects a player whose packet carries too many,\nso each step crafts only as much as fits (measured while crafting).\nRaise it for speed, lower it if you get disconnected.\n(At most 100: 99 passed, 167 in one packet got disconnected on 1.26.60.)",
   "itemscroller.config.name.massCraftThrowLimit": "Mass Craft Throw Limit",
-  "itemscroller.config.comment.massCraftThrowLimit": "Bedrock port: the most crafts massCraft throws out per packet\n(when the inventory is full). 9-12 pass, 25 got disconnected\nwith one throw per craft; crafts are now stacked before throwing.",
+  "itemscroller.config.comment.massCraftThrowLimit": "Bedrock port: the most crafts massCraft throws out per packet\nwhen it uses the grid. 9-12 pass, 25 got disconnected\nwith one throw per craft; crafts are now stacked before throwing.",
   "itemscroller.config.name.massCraftUseRecipeBook": "Mass Craft: Use Recipe Book",
   "itemscroller.config.comment.massCraftUseRecipeBook": "Crafts straight from the inventory like the recipe book, without filling the grid.\nFalls back to the grid when the server refuses it.",
   "itemscroller.config.name.craftingAlternativeIngredients": "Crafting: Use Alternative Ingredients",

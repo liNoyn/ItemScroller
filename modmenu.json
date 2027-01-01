@@ -82,7 +82,7 @@
               {
                 "key": "/Generic/massCraftThrowLimit",
                 "label": "massCraftThrowLimit",
-                "description": "Bedrock port: the most crafts massCraft throws out per packet (inventory full).",
+                "description": "Bedrock port: the most crafts massCraft throws out per packet when it uses the grid.",
                 "min": 1,
                 "max": 64
               },

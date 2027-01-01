@@ -129,7 +129,7 @@ bool place(Ctx& ctx, Slot const& from, int amount, Slot const& to);
 int moveInto(Ctx& ctx, Slot const& src, int amount, std::vector<std::string> const& targets, int budget);
 
 // Pulls up to `amount` items matching `key` from `sources` into `dst`. Returns requests issued.
-int pullInto(Ctx& ctx, Slot const& dst, ItemKey const& key, int amount, std::vector<std::string> const& sources, int budget);
+int pullInto(Ctx& ctx, Slot const& dst, ItemKey const& key, int amount, std::vector<std::string> const& sources, int budget, bool fullFirst = false);
 
 } // namespace inv
 } // namespace item_scroller

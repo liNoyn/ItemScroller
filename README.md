@@ -4,7 +4,7 @@
 
 # Item Scroller for LeviLamina
 
-**Version 0.13.0** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
+**Version 0.13.1** · **Author: Noyn** · **Windows x64** · **Minecraft 1.26.60**
 
 <p align="center"><img src="assets/icon.png" width="160" alt="Item Scroller for LeviLamina"></p>
 
@@ -143,11 +143,12 @@ The recipe list appears to the left of the container. You can remember up to **1
 #### About Mass Crafting
 
 - By default it crafts **the way the recipe book does** (`massCraftUseRecipeBook`): straight from the inventory, without filling the grid, which takes far fewer requests than filling the grid.
+- It keeps going this way while you pick up ingredients (full stacks are used first, and what is refused is tried again).
 - Recipes that are not in the recipe book, recipes that use buckets or honey bottles, and servers that refuse it use the grid instead, automatically.
 - When a stored ingredient runs out, it changes to **another one the recipe takes as well** (other planks for a piston), also when filling the grid. Turn `craftingAlternativeIngredients` off to use only the stored items.
 - Even if the inventory is full of ingredients, it keeps going while throwing the results away.
 - To stay in sync with the server, it waits for the server's reply and crafts as much as possible in one round trip.
-- When the inventory is full, it stacks the results onto the cursor and then throws them away together.
+- The results do not go through the inventory: they are stacked onto the cursor and thrown away together. Only the grid way goes over the inventory while there is a lot left to craft, because that is faster then.
 - The speed of crafting with the grid is set by these 3 settings (the recipe book way uses only the maximum operations). The defaults are fast enough while making disconnections unlikely.
   | Setting | Meaning | Default | Maximum |
   |---|---|---|---|

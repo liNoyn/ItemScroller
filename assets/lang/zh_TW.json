@@ -46,7 +46,7 @@
   "itemscroller.config.name.massCraftRequestBudget": "大量合成 - 每個封包的最大操作數",
   "itemscroller.config.comment.massCraftRequestBudget": "一個封包中最多包含的物品欄操作數。\n過多會被伺服器中斷連線，因此每一步只合成放得下的數量。\n想更快可調高，若被中斷連線請調低（最大 100）。",
   "itemscroller.config.name.massCraftThrowLimit": "大量合成 - 每個封包的最大丟棄數",
-  "itemscroller.config.comment.massCraftThrowLimit": "背包已滿時，一個封包中最多丟出的合成產物數。",
+  "itemscroller.config.comment.massCraftThrowLimit": "使用合成格時，一個封包中最多丟出的合成產物數。",
   "itemscroller.config.name.massCraftUseRecipeBook": "大量合成 - 使用配方書方式",
   "itemscroller.config.comment.massCraftUseRecipeBook": "像配方書一樣直接用物品欄中的材料合成，不擺放到合成格。\n伺服器拒絕時改用合成格。",
   "itemscroller.config.name.craftingAlternativeIngredients": "合成 - 使用替代材料",

@@ -336,8 +336,11 @@ LL_TYPE_INSTANCE_HOOK(
                     applyResponse(p, resp);
                 } else {
                     auto code = static_cast<int>(static_cast<ItemStackNetResult>(resp.mResult));
-                    if (p.result.ok) p.result = {false, code, 0};
-                    logger().info("item request refused ({})", code);
+                    if (p.result.ok) p.result.ok = false, p.result.code = code;
+                    ++p.result.refused;
+                    // a slot that changed meanwhile is common and tried again
+                    static int staleLogs = 0;
+                    if (code != kStaleSlot || ++staleLogs <= 20) logger().info("item request refused ({})", code);
                 }
                 break;
             }

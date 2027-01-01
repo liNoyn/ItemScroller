@@ -83,6 +83,7 @@ struct Job {
     ::Recipe const*       bookEntry = nullptr;
     std::shared_ptr<bool> bookWait;         // true until the server answered
     int                   bookLogs  = 0;
+    std::shared_ptr<int>  bookStale; // packets in a row refused because a slot had changed
     std::chrono::steady_clock::time_point nextRun{};
 };
 
@@ -339,7 +340,7 @@ bool tryMoveItemsToGrid(Ctx& ctx, Recipe const& recipe, bool fillStacks) {
         auto k    = static_cast<size_t>(plan.cells[i]);
         auto slot = gridSlot(static_cast<int>(i));
         int  need = fillStacks ? per[k] - inv::countOf(ctx.mgr, slot) : 1;
-        if (need > 0) inv::pullInto(ctx, slot, plan.kinds[k].key, need, players, fillStacks ? 64 : 1);
+        if (need > 0) inv::pullInto(ctx, slot, plan.kinds[k].key, need, players, fillStacks ? 64 : 1, true);
     }
     return true;
 }
@@ -401,17 +402,17 @@ bool dropOutput(Ctx& ctx, bool one) {
     return inv::dropAmount(ctx, outputSlot(), one ? 1 : outputCount(ctx)) && gridTotal(ctx) < before;
 }
 
-// With no room for the result in the inventory (a full inventory of
-// ingredients), shift-clicking crafts nothing. Bedrock refuses dropping from
-// the result slot, so the result is taken onto the cursor and thrown from there
-// - what Java's massCraft does by throwing the result directly.
+// Bedrock refuses dropping from the result slot, so the result is taken onto the
+// cursor and thrown from there - what Java's massCraft does by throwing the
+// result directly. That saves the round trip over the inventory and needs no room
+// there, but takes a request per craft, where a shift-click makes up to 64 crafts:
+// with `bulk` (a lot left to craft) it is only used when the inventory is full.
 // Several crafts are stacked on the cursor first and thrown as one stack: one
 // drop per stack instead of one per craft. Returns the crafts made.
-int throwViaCursor(Ctx& ctx, Recipe const& r, int maxCrafts) {
+int throwViaCursor(Ctx& ctx, Recipe const& r, int maxCrafts, bool bulk) {
     auto const* out = inv::stackAt(ctx.mgr, outputSlot());
     if (!out || !inv::cursorEmpty(ctx.mgr) || maxCrafts <= 0) return 0;
-    auto players = inv::playerCollections(ctx.mgr);
-    if (inv::roomFor(ctx.mgr, players, r.result.key, out->getMaxStackSize()) >= out->mCount) return 0; // room: shift-click
+    if (bulk && inv::roomFor(ctx.mgr, inv::playerCollections(ctx.mgr), r.result.key, out->getMaxStackSize()) >= out->mCount) return 0;
     Slot cursor{"cursor_items", 0};
     int  start  = gridTotal(ctx);
     int  crafts = 0;
@@ -445,6 +446,24 @@ int throwViaCursor(Ctx& ctx, Recipe const& r, int maxCrafts) {
     return crafts;
 }
 
+// How often the recipe can still be crafted from the inventory and the grid.
+int craftsLeft(Ctx& ctx, Recipe const& r) {
+    Plan plan(r);
+    auto add = [&](std::string const& collection) {
+        for (int i = 0, n = ctx.mgr.getContainerSize(collection); i < n; ++i) {
+            if (auto const* s = inv::stackAt(ctx.mgr, {collection, i})) plan.add(r, *s, s->mCount);
+        }
+    };
+    add(inv::kCraftGrid);
+    for (auto const& c : inv::playerCollections(ctx.mgr)) add(c);
+    plan.assign(r);
+    int left = -1;
+    for (auto const& k : plan.kinds) {
+        if (k.used) left = left < 0 ? k.count / k.used : std::min(left, k.count / k.used);
+    }
+    return std::max(0, left);
+}
+
 void oneSetToInventory(Ctx& ctx) {
     if (int n = outputCount(ctx); n > 0) inv::autoPlace(ctx, outputSlot(), n);
 }
@@ -454,8 +473,9 @@ void oneSetToInventory(Ctx& ctx) {
 // from the ingredients in the inventory, without filling the grid.
 // ---------------------------------------------------------------------------
 
-int           gBookRefused = 0; // in a row by the server of this world
-constexpr int kBookTries   = 3; // then the grid is used
+int           gBookRefused = 0;  // in a row by the server of this world
+constexpr int kBookTries   = 3;  // then the grid is used
+constexpr int kStaleTries  = 40; // slots that changed meanwhile: then the grid, until the key is pressed again
 
 // The game's recipe behind a stored one: the same result from the same grid.
 // `wants` gets the ingredient of each cell.
@@ -551,6 +571,11 @@ bool bookStep(Ctx& ctx) {
     auto        client = ll::service::getClientInstance();
     auto*       player = client ? client->getLocalPlayer() : nullptr;
     if (!player || !inv::cursorEmpty(ctx.mgr)) return false;
+    if (!gJob.bookStale) gJob.bookStale = std::make_shared<int>(0);
+    if (*gJob.bookStale >= kStaleTries) {
+        logger.info("massCraft: the inventory keeps changing, using the grid for now");
+        return gJob.book = false;
+    }
     if (!gJob.bookEntry) {
         // the containers left over (buckets, bottles) are the grid's business
         bool leftovers = std::any_of(r.cells.begin(), r.cells.end(), [](RecipeItem const& c) {
@@ -568,12 +593,21 @@ bool bookStep(Ctx& ctx) {
     auto batch = std::make_shared<request::Batch>();
     batch->loadPlayer(*player);
     // throwAllCraftingResultsToGround: also the ones picked up again since
-    batch->begin();
+    // (one request each, so that one that changed does not hold up the others)
     for (int i = 0; i < 36 && batch->actions() < 8; ++i) {
         auto const* c = batch->at(request::player(i));
-        if (c && c->stack && inv::matches(*c->stack, r.result.key)) batch->drop(request::player(i), c->count);
+        if (!c || !c->stack || !inv::matches(*c->stack, r.result.key)) continue;
+        batch->begin();
+        batch->drop(request::player(i), c->count);
     }
-    if (batch->actions() == 0) batch->discard();
+    // Items picked up are added to stacks that are not full, and a request that
+    // names such a slot is then refused. Crafts from full stacks go first, in
+    // requests of their own.
+    std::array<bool, 36> steady{};
+    for (int i = 0; i < 36; ++i) {
+        auto const* c = batch->at(request::player(i));
+        steady[static_cast<size_t>(i)] = c && c->count >= c->max;
+    }
     // Results go over the cursor: a full inventory has no slot for them.
     // A third of the grid way's budget: every request here is a craft of a whole
     // stack that is also thrown.
@@ -593,19 +627,33 @@ bool bookStep(Ctx& ctx) {
             if (k.used) crafts = std::min(crafts, k.count / k.used);
         }
         if (crafts <= 0) break;
+        std::vector<int> full(plan.kinds.size(), 0);
+        for (int i = 0; i < 36; ++i) {
+            auto const* c = batch->at(request::player(i));
+            int const   k = steady[static_cast<size_t>(i)] && c && c->stack ? plan.find(*c->stack) : -1;
+            if (k >= 0) full[static_cast<size_t>(k)] += c->count;
+        }
+        int fromFull = crafts;
+        for (size_t k = 0; k < full.size(); ++k) {
+            if (plan.kinds[k].used) fromFull = std::min(fromFull, full[k] / plan.kinds[k].used);
+        }
+        if (fromFull > 0) crafts = fromFull;
         for (auto const& k : plan.kinds) want.push_back(k.used * crafts);
         std::vector<std::pair<std::string, int>> cells;
         for (int k : plan.cells) {
             if (k >= 0) cells.emplace_back(plan.kinds[static_cast<size_t>(k)].key.type, plan.kinds[static_cast<size_t>(k)].key.aux);
         }
         std::vector<std::pair<request::Loc, int>> consume;
-        for (int i = 0; i < 36; ++i) {
-            auto const* c = batch->at(request::player(i));
-            int const   k = c && c->stack ? plan.find(*c->stack) : -1;
-            if (k < 0 || want[static_cast<size_t>(k)] <= 0) continue;
-            int take = std::min(want[static_cast<size_t>(k)], c->count);
-            consume.emplace_back(request::player(i), take);
-            want[static_cast<size_t>(k)] -= take;
+        for (bool wantSteady : {true, false}) {
+            for (int i = 0; i < 36; ++i) {
+                if (steady[static_cast<size_t>(i)] != wantSteady) continue;
+                auto const* c = batch->at(request::player(i));
+                int const   k = c && c->stack ? plan.find(*c->stack) : -1;
+                if (k < 0 || want[static_cast<size_t>(k)] <= 0) continue;
+                int take = std::min(want[static_cast<size_t>(k)], c->count);
+                consume.emplace_back(request::player(i), take);
+                want[static_cast<size_t>(k)] -= take;
+            }
         }
         batch->begin();
         if (!batch->craft(*gJob.bookEntry, crafts, cells, consume) || !batch->place(request::created(), request::cursor(), crafts * r.result.count)
@@ -623,16 +671,19 @@ bool bookStep(Ctx& ctx) {
     gJob.bookWait = std::make_shared<bool>(true);
     gJob.nextRun  = now + std::chrono::milliseconds(50 * num(opt::massCraftInterval));
     bool log      = gJob.bookLogs++ < 6;
-    bool sent     = batch->send([wait = gJob.bookWait, crafted, requests, actions, log](request::Result const& result) {
+    bool fewLogs  = gJob.bookLogs <= 12;
+    bool sent     = batch->send([wait = gJob.bookWait, stale = gJob.bookStale, crafted, requests, actions, log, fewLogs](request::Result const& result) {
         *wait = false;
-        if (log || !result.ok) {
+        if (log || (!result.ok && (result.code != request::kStaleSlot || fewLogs))) {
             ItemScrollerMod::getInstance().getSelf().getLogger().info(
                 "massCraft: recipe book - {} crafts in {} requests, {} actions: {} ({} ms)",
-                crafted, requests, actions, result.ok ? "done" : "refused, code " + std::to_string(result.code), result.ms
+                crafted, requests, actions,
+                result.ok ? "done" : std::to_string(result.refused) + " refused, code " + std::to_string(result.code), result.ms
             );
         }
-        // an item picked up meanwhile changes a slot under the request: try again
-        gBookRefused = result.ok ? 0 : gBookRefused + 1;
+        if (result.ok || (result.refused > 0 && result.refused < requests)) gBookRefused = *stale = 0;
+        else if (result.code == request::kStaleSlot) ++*stale; // just try again
+        else ++gBookRefused;
     });
     if (!sent) return gJob.book = false;
     return true;
@@ -1089,7 +1140,9 @@ int tick(Ctx& ctx, int budget) {
         // craft: as many rounds go into one packet as the budget allows.
         int const kMaxRefillsPerStep = std::max(1, budget / 12);
         int refillCost = (!gridMatchesRecipe(ctx, r) || !outputMatches(ctx, r.result)) ? 9 : 0;
-        gJob.requestsPerCraft = gJob.costPerCraft[gJob.stepDropped ? 1 : 0]; // the mode usually stays
+        // results straight from the cursor, unless that takes more than a few packets
+        bool const bulk       = craftsLeft(ctx, r) * std::max(1.0, gJob.costPerCraft[1]) > 3.0 * budget;
+        gJob.requestsPerCraft = gJob.costPerCraft[bulk && !gJob.stepDropped ? 0 : 1];
         int fit     = static_cast<int>((budget - refillCost) / std::max(1.0, gJob.requestsPerCraft));
         int  crafted = 0;
         int  lim     = std::clamp(fit, 1, std::max(1, num(opt::massCraftIterations)));
@@ -1128,8 +1181,8 @@ int tick(Ctx& ctx, int budget) {
                     continue;
                 }
                 int before = gridTotal(ctx);
-                if (int n = on(opt::massCraftSwapsOnly) ? 0 : throwViaCursor(ctx, r, std::min({lim - crafted, kMaxThrowsPerStep - throws, std::max(1, static_cast<int>(budget / gJob.issueFactor - static_cast<double>(inv::issued() - issuedAtStart)) - 2)}));
-                    n > 0) { // no room left: throw it (Java)
+                if (int n = on(opt::massCraftSwapsOnly) ? 0 : throwViaCursor(ctx, r, std::min({lim - crafted, kMaxThrowsPerStep - throws, std::max(1, static_cast<int>(budget / gJob.issueFactor - static_cast<double>(inv::issued() - issuedAtStart)) - 2)}), bulk);
+                    n > 0) { // throw it (Java)
                     throws       += n;
                     dropped       = true;
                     crafted      += n;

@@ -97,7 +97,7 @@ std::vector<Option> build() {
         I("massCraftRequestBudget", 90, 4, 100,
           "Bedrock port: the most inventory requests massCraft puts into one packet.\nThe server disconnects a player whose packet carries too many,\nso each step crafts only as much as fits (measured while crafting).\nRaise it for speed, lower it if you get disconnected.\n(At most 100: 99 passed, 167 in one packet got disconnected on 1.26.60.)"),
         I("massCraftThrowLimit", 64, 1, 64,
-          "Bedrock port: the most crafts massCraft throws out per packet\n(when the inventory is full). 9-12 pass, 25 got disconnected\nwith one throw per craft; crafts are now stacked before throwing."),
+          "Bedrock port: the most crafts massCraft throws out per packet\nwhen it uses the grid. 9-12 pass, 25 got disconnected\nwith one throw per craft; crafts are now stacked before throwing."),
         B("massCraftUseRecipeBook", G, true,
           "Bedrock port: massCraft crafts the way the recipe book does:\nstraight from the inventory, without filling the grid.\nUses the grid when the server refuses it."),
         B("craftingAlternativeIngredients", G, true,

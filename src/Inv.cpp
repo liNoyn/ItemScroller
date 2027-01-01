@@ -326,28 +326,33 @@ int moveInto(Ctx& ctx, Slot const& src, int amount, std::vector<std::string> con
     return used;
 }
 
-int pullInto(Ctx& ctx, Slot const& dst, ItemKey const& key, int amount, std::vector<std::string> const& sources, int budget) {
+int pullInto(Ctx& ctx, Slot const& dst, ItemKey const& key, int amount, std::vector<std::string> const& sources, int budget, bool fullFirst) {
     int used = 0;
-    for (auto const& c : sources) {
-        int size = ctx.mgr.getContainerSize(c);
-        for (int i = 0; i < size && amount > 0 && used < budget; ++i) {
-            Slot src{c, i};
-            if (src == dst) continue;
-            auto const* from = stackAt(ctx.mgr, src);
-            if (!from || !matches(*from, key)) continue;
-            auto const* to = stackAt(ctx.mgr, dst);
-            int         room;
-            if (to) {
-                if (!to->isStackable(*from)) return used;
-                room = static_cast<int>(to->getMaxStackSize()) - to->mCount;
-            } else {
-                room = from->getMaxStackSize();
+    // fullFirst: items picked up go to the others, and the server refuses
+    // a move from a slot that has changed meanwhile - with all that builds on it.
+    for (bool full : {true, false}) {
+        if (full && !fullFirst) continue;
+        for (auto const& c : sources) {
+            int size = ctx.mgr.getContainerSize(c);
+            for (int i = 0; i < size && amount > 0 && used < budget; ++i) {
+                Slot src{c, i};
+                if (src == dst) continue;
+                auto const* from = stackAt(ctx.mgr, src);
+                if (!from || (full && from->mCount < from->getMaxStackSize()) || !matches(*from, key)) continue;
+                auto const* to = stackAt(ctx.mgr, dst);
+                int         room;
+                if (to) {
+                    if (!to->isStackable(*from)) return used;
+                    room = static_cast<int>(to->getMaxStackSize()) - to->mCount;
+                } else {
+                    room = from->getMaxStackSize();
+                }
+                int n = std::min({amount, room, static_cast<int>(from->mCount)});
+                if (n <= 0) return used;
+                place(ctx, src, n, dst);
+                amount -= n;
+                ++used;
             }
-            int n = std::min({amount, room, static_cast<int>(from->mCount)});
-            if (n <= 0) return used;
-            place(ctx, src, n, dst);
-            amount -= n;
-            ++used;
         }
     }
     return used;
